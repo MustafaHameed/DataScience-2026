@@ -303,7 +303,7 @@ def draw_chapter(deck: D.Deck, ch: T.Chapter, chapters, deps, figman):
             elif env == "checkpoint":
                 deck.checkpoint_slides(_items(el), T.checkpoint_answers(n),
                                        f"Handout p. {ch.last_page}  ·  "
-                                       f"answers in Appendix D")
+                                       f"answers in Appendix C")
             elif env == "chaptersummary":
                 deck.summary_slides(_items(el), f"Handout p. {ch.last_page}")
             elif env == "reviewq":

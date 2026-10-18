@@ -21,9 +21,16 @@ This course's labs are SQL and short commands, so the contracts are:
      is not counted.)
   5. Every code/ path mentioned anywhere in the handout exists, except the
      files a lab tells the student to write.
+  6. Every `python <script>.py ...` in ANY listing -- appendices included --
+     gives the script as many positional arguments as it declares, and a
+     positional the script calls `path` is given something that looks like a
+     file name.
 
 Contract 4 was added because it found a real fault on its first run: Chapter
 9's laboratory inserted four values into a student table that has eight.
+Contract 6 was added for the same reason: Appendix A's reset recipe ran
+`seed.py 1000`, which contract 1 passed because it only looks at --flags,
+and which would have created a database file called "1000".
 
     python sync_labs.py            check everything
     python sync_labs.py --ch 9     one chapter
@@ -53,8 +60,7 @@ READ = re.compile(r"\.read\s+([\w./-]+)")
 PRAGMA = re.compile(r"(?i)\bPRAGMA\s+([a-z_]+)")
 CODEPATH = re.compile(r"code/[\w/]+\.(?:py|sql)")
 # files the student is told to write, so they cannot exist in the repo
-STUDENT_WRITES = {"code/schema/v2_rollback.sql", "code/schema/v3_final.sql",
-                  "code/schema/v3_normalised.sql"}
+STUDENT_WRITES = {"code/schema/v2_rollback.sql", "code/schema/v3_final.sql"}
 
 
 def strip_comments(sql: str) -> str:
@@ -164,6 +170,65 @@ def accepted_flags(path: str) -> set[str]:
     return flags
 
 
+PYLINE = re.compile(r"python\s+((?:code/)?[\w/]+\.py)([^\n#|;]*)")
+ARGCALL = re.compile(r"add_argument\(([^)]*)\)")
+
+
+def arg_spec(path: str) -> tuple[list[str], set[str], set[str]] | None:
+    """(positional names, flags taking one value, flags taking several), or
+    None for a script that reads sys.argv itself rather than via argparse."""
+    src = io.open(path, encoding="utf-8").read()
+    calls = ARGCALL.findall(src)
+    if not calls:
+        return None
+    pos, one, many = [], set(), set()
+    for call in calls:
+        m = re.match(r"\s*[\"']([^\"']+)[\"']", call)
+        if not m:
+            continue
+        name = m.group(1)
+        if not name.startswith("-"):
+            pos.append(name)
+        elif "nargs" in call:
+            many.add(name.lstrip("-"))
+        elif "store_true" not in call and "store_false" not in call:
+            one.add(name.lstrip("-"))
+    return pos, one, many
+
+
+def check_positionals(body: str, where: str, errs: list[str],
+                      seen: list[str]) -> None:
+    for py, rest in PYLINE.findall(body):
+        path = os.path.join(ROOT, py if py.startswith("code/")
+                            else os.path.join("code", py))
+        spec = arg_spec(path) if os.path.exists(path) else None
+        if spec is None:
+            continue                # missing files are contract 1's business
+        pos, one, many = spec
+        given, toks, i = [], rest.split(), 0
+        while i < len(toks):
+            t = toks[i]
+            if t.startswith("--"):
+                name = t[2:]
+                if name in many:
+                    while (i + 1 < len(toks)
+                           and not toks[i + 1].startswith("-")):
+                        i += 1
+                elif name in one:
+                    i += 1
+            else:
+                given.append(t)
+            i += 1
+        seen.append(f"{where}: {py} positionals {given}")
+        if len(given) != len(pos):
+            errs.append(f"{where}: {py} given {len(given)} positional "
+                        f"argument(s) {given}; it takes {len(pos)} {pos}")
+            continue
+        for name, val in zip(pos, given):
+            if name == "path" and "." not in val:
+                errs.append(f"{where}: {py} given '{val}' as its path")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ch", type=int, nargs="*")
@@ -194,6 +259,9 @@ def main() -> int:
 
         if a.ch and ch not in a.ch:
             continue
+        # contract 6: every listing in the file, not only the lab's
+        for body in LST.findall(src):
+            check_positionals(body, f"Ch {ch}" if ch else name, errs, seen)
         if not m or name.startswith("00_"):
             continue
         known = dict(base)

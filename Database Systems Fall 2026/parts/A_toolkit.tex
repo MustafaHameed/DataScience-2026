@@ -133,13 +133,18 @@ A database is one file, which makes this the simplest reset in the series:
 # --- 1. Keep a copy before anything risky -------------------------
 cp university.db university.db.bak
 
-# --- 2. Start again from nothing ----------------------------------
+# --- 2. Start again from nothing: the schema, no rows -------------
 rm university.db
 sqlite3 university.db ".read code/schema/v1_create.sql"
 
-# --- 3. And refill it ----------------------------------------------
-python code/schema/seed.py 1000
+# --- 3. Or the seeded database every lab from Chapter 12 uses -----
+python code/schema/seed.py university.db
 \end{lstlisting}
+
+Step~3 does not need step~2: \texttt{seed.py} deletes the file it is given,
+rebuilds it from \texttt{v1\_create.sql} and fills it with the same 4{,}000
+students every time. Either way, what you had is gone --- which is what
+step~1 is for.
 
 \begin{conceptbox}[Do this deliberately once, in Week 2]
 Delete your database on purpose, rebuild it from the script, and confirm it is
@@ -177,9 +182,9 @@ solid-state disk it will beat these figures, perhaps by a factor of ten on the
 chapters that touch storage.
 
 \smallskip
-\textbf{What should survive the move is the shape:} the row count at which an
-index starts to pay (\chref{indexes}), the direction normalisation moves query
-time (\chref{normalforms}), the fact that one writer blocks another
+\textbf{What should survive the move is the shape:} that there is a share of a
+table past which an index stops paying (\chref{indexes}), which way
+normalisation moves each kind of query (\chref{normalforms}), the fact that one writer blocks another
 (\chref{transactions}). If a \emph{ratio} in this book does not reproduce on
 your machine, that is worth investigating and worth telling your lecturer
 about. If an absolute number does not, that is expected.

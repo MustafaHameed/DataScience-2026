@@ -192,7 +192,7 @@ def driver(info: dict, facts: tuple, stem: str) -> str:
 \\hypersetup{{
   pdftitle={{Database Systems --- {kind} {shown}: {safe}}},
   pdfsubject={{Class extract: {kind} {shown} of the Fall 2026 unified handout
-               for INFT-4041, BSIT 5th semester}}}}
+               for CS-103, BSIT 2nd semester}}}}
 \\extractfooter{{{foot}}}
 \\begin{{document}}
 \\pagenumbering{{arabic}}
@@ -265,11 +265,43 @@ def report(stem: str) -> dict:
         pdfstr=len(re.findall(r"Token not allowed", log)))
 
 
+def perl_env() -> dict:
+    """The environment latexmk needs. latexmk is a Perl script; MiKTeX ships
+    the script but not an interpreter, so borrow Git for Windows' perl the way
+    build.ps1 does. Without this every extract failed with "no log" and the
+    reason -- MiKTeX's "could not find the script engine 'perl'" -- went to
+    DEVNULL with the rest of latexmk's chatter."""
+    env = dict(os.environ)
+    if shutil.which("perl"):
+        return env
+    for d in (os.path.join(os.environ.get("ProgramFiles", ""), "Git", "usr", "bin"),
+              os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Git", "usr", "bin"),
+              os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Git", "usr", "bin"),
+              r"C:\Strawberry\perl\bin"):
+        if os.path.exists(os.path.join(d, "perl.exe")):
+            env["PATH"] = d + os.pathsep + env.get("PATH", "")
+            return env
+    sys.exit("No perl found, so latexmk cannot run; install Strawberry Perl "
+             "or Git for Windows.")
+
+
+ENV = None
+
+
 def latexmk(stem: str) -> int:
-    return subprocess.run(
+    global ENV
+    if ENV is None:
+        ENV = perl_env()
+    run = subprocess.run(
         ["latexmk", "-pdf", "-interaction=nonstopmode", "-file-line-error",
          "-silent", stem],
-        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        cwd=ROOT, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        text=True, errors="replace")
+    if run.returncode and not os.path.exists(os.path.join(ROOT, stem + ".log")):
+        # No log means LaTeX never started; say why instead of "no log".
+        sys.exit(f"latexmk failed before LaTeX ran ({stem}):\n"
+                 + run.stderr.strip()[-1500:])
+    return run.returncode
 
 
 def sweep(stem: str) -> None:

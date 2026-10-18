@@ -8,7 +8,7 @@ SHAPE of each result the handout claims -- not the exact millisecond, which is
 a fact about one machine, but the structure that would have to survive for the
 chapter's argument to hold.
 
-For example, Chapter 14's claim is not "NOT IN returned 0 in 0.76 ms"; it is
+For example, Chapter 15's claim is not "NOT IN returned 0 in 0.76 ms"; it is
 that NOT IN returned zero while NOT EXISTS returned three on the same data. The
 pattern requires exactly that, and nothing about the timing.
 

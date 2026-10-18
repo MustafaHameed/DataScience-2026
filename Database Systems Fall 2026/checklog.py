@@ -58,7 +58,7 @@ def main() -> int:
     under = [l for l in lines if l.startswith("Underfull")]
     fonts = [l for l in lines if "LaTeX Font Warning" in l]
     pdfstr = [l for l in lines if "Token not allowed" in l]
-    m = re.search(r"Output written on .*?\((\d+) pages", txt)
+    m = re.search(r"Output written on .*?\((\d+) pages?", txt)
     pages = m.group(1) if m else "?"
 
     rows = [("Pages", pages), ("Errors", len(errors)),

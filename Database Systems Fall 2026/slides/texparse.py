@@ -1267,10 +1267,39 @@ def make_para(chunk: str) -> Para | None:
     return Para(runs, resolve_refs(chunk.strip()), heavy)
 
 
+_TT_ESCAPE = {"\\": "\\textbackslash{}", "_": "\\_", "%": "\\%", "#": "\\#",
+              "&": "\\&", "{": "\\{", "}": "\\}", "$": "\\$"}
+
+
+def _inline_listings(text: str, ctx: _Ctx) -> str:
+    """Replace each \\LSTPH{n} in a list item with its code, as one \\texttt run.
+
+    A list item becomes a single paragraph, and a paragraph cannot hold a code
+    block -- so a listing inside an item used to reach the slide as the bare
+    digit of its placeholder. Appendix C's answer to Chapter 20's third
+    checkpoint is a trigger written as a listing, and the answer slide read
+    "3 It uses NEW, ..." with the trigger itself gone. Flattened onto one line,
+    with its comments dropped, the code at least arrives.
+    """
+    def one(m):
+        k = int(m.group(1))
+        if k >= len(ctx.listings):
+            return ""
+        code = ctx.listings[k][1]
+        lines = [re.sub(r"\s--\s.*$|^--.*$", "", ln).strip()
+                 for ln in code.splitlines()]
+        # collapse runs of spaces: a listing's column alignment means
+        # nothing once its lines are joined, and only reads as gaps
+        flat = re.sub(r"\s+", " ", " ".join(ln for ln in lines if ln))
+        esc = "".join(_TT_ESCAPE.get(c, c) for c in flat)
+        return " \\texttt{" + esc + "} "
+    return re.sub(r"\\LSTPH\{(\d+)\}", one, text)
+
+
 def _list(inner: str, numbered: bool, ctx: _Ctx) -> ListE:
     items = []
     # split on \item at depth 0 of nested lists
-    parts = _split_items(inner)
+    parts = _split_items(_inline_listings(inner, ctx))
     for it in parts:
         it = re.sub(r"^\s*\[[^\]]*\]\s*", "", it)
         # nested list inside an item: flatten its items after this one
@@ -1376,7 +1405,15 @@ def _colspec(spec: str) -> tuple[list[float], list[str]]:
             if i < len(spec) and spec[i] == "{":
                 _, i = find_group(spec, i)
             continue
-        if c in "LpXmb":
+        # R{width} is this course's right-aligned fixed-width column, for
+        # figures (dbshandout.sty). It was missing from this set, so the
+        # parser skipped the R and then read "{2.4cm}" one character at a
+        # time: the c of "cm" became a spurious centred column and the m
+        # another, and every measured table since Chapter 4 reached the
+        # slides with nonsense widths -- headers broken letter by letter,
+        # half the slide empty.
+        if c in "LRpXmb":
+            right = c == "R"
             i += 1
             w = 3.0
             if i < len(spec) and spec[i] == "{":
@@ -1389,7 +1426,7 @@ def _colspec(spec: str) -> tuple[list[float], list[str]]:
                 elif "linewidth" in g or "textwidth" in g:
                     w = 5.0
             widths.append(w)
-            align.append("l")
+            align.append("r" if right else "l")
             continue
         if c in "lrc":
             widths.append(0.0)          # natural width -- decided later

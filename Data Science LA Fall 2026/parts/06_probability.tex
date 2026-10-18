@@ -1,0 +1,439 @@
+%=====================================================================
+\chapter{Probability and Uncertainty}\label{ch:probability}
+%=====================================================================
+\locator{1}{Part I --- Foundations of Data}
+
+\begin{outcomes}
+By the end of this chapter you will be able to:
+\begin{tight}
+  \item \textbf{Apply} the addition and multiplication rules of probability, and test whether two events are independent.
+  \item \textbf{Compute} a conditional probability and explain why $P(A \mid B) \neq P(B \mid A)$.
+  \item \textbf{Use} Bayes' theorem to update a belief in the light of evidence.
+  \item \textbf{Explain} the base-rate fallacy and demonstrate it numerically for a rare-event detector.
+  \item \textbf{State} the Central Limit Theorem and say why it makes inference possible.
+\end{tight}
+\end{outcomes}
+
+\begin{prereq}
+\chref{descriptive} --- distributions, mean and standard deviation. Bayes'
+theorem here is the direct foundation of naive Bayes in \chref{classification} and
+of the false-alarm arithmetic in \chref{evaluation}.
+\end{prereq}
+
+\begin{keyterms}
+experiment $\bullet$ outcome $\bullet$ event $\bullet$ sample space $\bullet$
+independence $\bullet$ mutually exclusive $\bullet$ conditional probability
+$\bullet$ Bayes' theorem $\bullet$ prior, likelihood, posterior $\bullet$ base rate
+$\bullet$ random variable $\bullet$ expected value $\bullet$ Central Limit Theorem
+\end{keyterms}
+
+\section{Why Probability Is the Language of This Course}
+
+Every prediction you make is uncertain, and pretending otherwise is the fastest
+way to lose the trust of the people who use your work. Probability is how
+uncertainty is written down, compared, and combined. It is also, quite directly,
+what a classifier outputs: ``0.78 probability of failing'' is a probability
+statement, and you cannot interpret it without this chapter.
+
+\section{The Rules}
+
+\begin{definitionbox}[Probability]
+For an event $A$, $P(A)$ is a number in $[0,1]$ giving the long-run proportion of
+occasions on which $A$ happens. $P(A)=0$ means impossible, $P(A)=1$ means certain,
+and $P(\text{not }A) = 1 - P(A)$.
+\end{definitionbox}
+
+\rowcolors{2}{white}{lightbg}
+\begin{longtable}{@{}L{3.3cm}L{5.0cm}L{6.3cm}@{}}
+\toprule
+\rowcolor{primary!15}
+\textbf{Rule} & \textbf{Formula} & \textbf{In words} \\
+\midrule
+\endhead
+Complement & $P(\bar{A}) = 1 - P(A)$ & Either it happens or it does not \\
+Addition (general) & $P(A \cup B) = P(A) + P(B) - P(A \cap B)$ & Add, then subtract the double-counted overlap \\
+Addition (exclusive) & $P(A \cup B) = P(A) + P(B)$ & Valid \emph{only} when $A$ and $B$ cannot both occur \\
+Multiplication (general) & $P(A \cap B) = P(A)\,P(B \mid A)$ & Chance of $A$, then chance of $B$ given $A$ happened \\
+Multiplication (independent) & $P(A \cap B) = P(A)\,P(B)$ & Valid \emph{only} when $A$ tells you nothing about $B$ \\
+\bottomrule
+\end{longtable}
+
+\begin{alertbox}[The Two Words That Cause Most Errors]
+\emph{Mutually exclusive} and \emph{independent} are not the same thing and are
+almost opposites. Mutually exclusive events \emph{cannot} co-occur, so knowing one
+happened tells you the other definitely did not --- which is the strongest possible
+\emph{dependence}. Two mutually exclusive events with non-zero probability are
+never independent.
+\end{alertbox}
+
+\section{Conditional Probability}
+
+\begin{definitionbox}[Conditional Probability]
+\[
+P(A \mid B) \;=\; \frac{P(A \cap B)}{P(B)}, \qquad P(B) > 0
+\]
+Read as ``the probability of $A$ \emph{given that} $B$ has occurred''. It is the
+probability of $A$ within the reduced world in which $B$ is true.
+\end{definitionbox}
+
+\dsfig{%
+\begin{tikzpicture}[font=\scriptsize]
+% --- unconditional world
+\draw[draw=gray!55, fill=gray!6, line width=1pt] (0,0) rectangle (5.0,3.2);
+% bottom-right corner, the only one clear of both circles: at the top it
+% printed under the two-line B label, at the bottom left under circle B
+\node[anchor=south east, text=gray!55!black] at (4.92,0.05) {all students $S$};
+\begin{scope}
+  \clip (0,0) rectangle (5.0,3.2);
+  \fill[secondary!22] (1.75,1.6) circle (1.3cm);
+  \fill[accent!28] (3.15,1.6) circle (1.05cm);
+  \begin{scope}
+    \clip (1.75,1.6) circle (1.3cm);
+    \fill[purplehl!45] (3.15,1.6) circle (1.05cm);
+  \end{scope}
+\end{scope}
+\draw[secondary, line width=1pt] (1.75,1.6) circle (1.3cm);
+\draw[accent, line width=1pt] (3.15,1.6) circle (1.05cm);
+\node[text=secondary!60!black, font=\scriptsize\bfseries] at (1.15,2.55) {$B$: missed};
+\node[text=secondary!60!black, font=\scriptsize\bfseries] at (1.15,2.28) {week-3 lab};
+\node[text=accent!70!black, font=\scriptsize\bfseries] at (4.05,2.5) {$A$: fails};
+\node[text=purplehl!50!black, font=\tiny\bfseries] at (2.62,1.6) {$A\cap B$};
+
+\node[align=center, text=gray!55!black] at (2.5,-0.55)
+     {$P(A)=\dfrac{|A|}{|S|}$ --- failure among \emph{all} students};
+
+% --- arrow
+\draw[-{Stealth[length=3mm]}, primary!60, line width=2pt] (5.6,1.6) -- (7.1,1.6);
+\node[text=primary!70!black, font=\scriptsize, align=center] at (6.35,2.15) {condition\\on $B$};
+
+% --- conditioned world
+\draw[secondary, line width=1.4pt, fill=secondary!10] (9.9,1.6) circle (1.55cm);
+\begin{scope}
+  \clip (9.9,1.6) circle (1.55cm);
+  \fill[purplehl!45] (10.75,1.6) circle (1.25cm);
+  \draw[accent, line width=1pt] (10.75,1.6) circle (1.25cm);
+\end{scope}
+\node[text=secondary!60!black, font=\scriptsize\bfseries] at (9.9,3.4) {the world shrinks to $B$};
+\node[text=purplehl!50!black, font=\tiny\bfseries] at (10.55,1.6) {$A\cap B$};
+\node[align=center, text=gray!55!black] at (9.9,-0.55)
+     {$P(A\mid B)=\dfrac{|A\cap B|}{|B|}$ --- failure among students who \emph{missed the lab}};
+\end{tikzpicture}}%
+{Conditioning shrinks the universe. $P(A)$ divides the overlap by everything; $P(A \mid B)$
+divides the same overlap by $B$ alone. Because the denominators differ,
+$P(A\mid B)$ and $P(B \mid A)$ are different numbers --- confusing them is the base-rate
+fallacy.}{conditional-prob}
+
+\section{Bayes' Theorem}
+
+\begin{definitionbox}[Bayes' Theorem]
+\[
+\underbrace{P(A \mid B)}_{\text{posterior}}
+\;=\;
+\frac{\overbrace{P(B \mid A)}^{\text{likelihood}} \; \overbrace{P(A)}^{\text{prior}}}
+     {\underbrace{P(B)}_{\text{evidence}}}
+\]
+It converts $P(B \mid A)$ --- which you can usually measure --- into
+$P(A \mid B)$ --- which is usually what you actually want to know.
+\end{definitionbox}
+
+\begin{worked}[The Base-Rate Fallacy: An Online-Exam Proctor]
+A university buys an automated proctoring system for online examinations. Its
+vendor reports that it is excellent:
+\begin{tight}
+  \item It flags 99\% of sittings in which a student genuinely cheated:
+        $P(\text{flag} \mid \text{misconduct}) = 0.99$.
+  \item It wrongly flags 1\% of honest sittings --- a student who looked away, a
+        sibling walking through the room:
+        $P(\text{flag} \mid \text{honest}) = 0.01$.
+\end{tight}
+Genuine misconduct is rare: 1 sitting in 1{,}000, so $P(\text{misconduct}) = 0.001$.
+
+\smallskip
+\textbf{A sitting is flagged. What is the probability the student really cheated?}
+
+\smallskip
+Work with a concrete population of 1{,}000{,}000 sittings.
+\begin{tight}
+  \item Genuine misconduct: $1{,}000{,}000 \times 0.001 = 1{,}000$.
+        Of these, $1{,}000 \times 0.99 = \mathbf{990}$ are flagged.
+  \item Honest sittings: $999{,}000$.
+        Of these, $999{,}000 \times 0.01 = \mathbf{9{,}990}$ are flagged.
+\end{tight}
+
+\textbf{Total flags:} $990 + 9{,}990 = 10{,}980$.
+
+\[
+P(\text{misconduct} \mid \text{flag}) \;=\; \frac{990}{10{,}980} \;\approx\; 0.090
+\]
+
+\smallskip
+\textbf{About 9\%.} A system that catches 99\% of cheating produces flags that are
+wrong 91\% of the time. Nothing is broken --- the arithmetic is simply dominated by
+the \term{base rate}. There are so many more honest sittings that even a 1\% error
+on them swamps the true positives.
+
+\smallskip
+\textbf{Consequences you must remember:}
+\begin{tight}
+  \item A flag is a reason to look, never a finding. Treated as evidence, this
+        system would accuse ten honest students for every one who cheated --- the
+        harm \chref{ethics} is about.
+  \item Reducing the false-flag rate matters far more than raising the detection
+        rate. To reach $P(\text{misconduct}\mid\text{flag}) > 0.5$ here, the false
+        flag rate must fall to about $0.001$ --- a tenfold improvement.
+  \item The same arithmetic governs plagiarism checkers, early-warning systems and
+        every rare-event problem you will meet. \chref{evaluation} formalises it as
+        \emph{precision}.
+\end{tight}
+\end{worked}
+
+\dsfig{%
+\begin{tikzpicture}
+\begin{axis}[
+  width=12.0cm, height=5.6cm,
+  xmode=log, xmin=0.00002, xmax=0.5,
+  ymin=0, ymax=1.02,
+  xlabel={\scriptsize base rate --- proportion of sittings with genuine misconduct (log scale)},
+  ylabel={\scriptsize $P(\text{misconduct}\mid\text{flag})$},
+  tick label style={font=\tiny}, label style={font=\scriptsize},
+  axis lines=left, grid=major, grid style={gray!18},
+  legend style={font=\tiny, draw=gray!40, at={(0.02,0.98)}, anchor=north west},
+]
+% P(A|alert) = .99b / (.99b + fpr(1-b))
+\addplot[accent, line width=1.3pt, domain=0.00002:0.5, samples=200]
+  {0.99*x/(0.99*x + 0.01*(1-x))};
+\addlegendentry{false flag rate 1\%}
+\addplot[goldhl, line width=1.3pt, domain=0.00002:0.5, samples=200]
+  {0.99*x/(0.99*x + 0.001*(1-x))};
+\addlegendentry{false flag rate 0.1\%}
+\addplot[greenhl, line width=1.3pt, domain=0.00002:0.5, samples=200]
+  {0.99*x/(0.99*x + 0.0001*(1-x))};
+\addlegendentry{false flag rate 0.01\%}
+
+\addplot[primary, dashed, line width=0.8pt, domain=0.00002:0.5] {0.5};
+\node[font=\tiny, primary, anchor=south east] at (axis cs:0.45,0.51) {flags more right than wrong};
+
+\addplot[black, only marks, mark=*, mark size=1.8pt] coordinates {(0.001,0.0902)};
+% the callout sits in the empty region under the 1% curve, clear of the
+% dashed 0.5 line and the 0.1% curve it used to print across
+\draw[gray!60, line width=0.5pt] (axis cs:0.001,0.0902) -- (axis cs:0.0034,0.16);
+\node[font=\tiny, anchor=north west, align=left, fill=white, fill opacity=1,
+      text opacity=1, inner sep=2pt] at (axis cs:0.0035,0.22)
+     {the worked example:\\1 in 1{,}000, 1\% false flags\\$\Rightarrow$ 9.0\%};
+\end{axis}
+\end{tikzpicture}}%
+{Why rare-event detection is hard. Detection rate is held at 99\% throughout; only the
+false flag rate changes. At a base rate of 1 in 10{,}000 even a 0.1\% false flag rate
+leaves most flags wrong. This single figure explains why every early-warning and
+integrity-checking system in this handout is judged by its precision.}{base-rate}
+
+\section{Random Variables and Expected Value}
+
+\begin{definitionbox}[Random Variable and Expected Value]
+A \term{random variable} $X$ assigns a number to each outcome. Its \term{expected
+value} is the long-run average,
+\[
+E[X] \;=\; \sum_{k} k \cdot P(X = k)
+\]
+--- each possible value weighted by how often it occurs.
+\end{definitionbox}
+
+\begin{worked}[Is a Flagged Student Worth a Call?]
+An early-warning model flags students for an adviser's phone call. Of the students
+it flags, 30\% would go on to fail: $P(\text{fails} \mid \text{flag}) = 0.30$. Past
+pilots suggest a call prevents the failure for one genuinely at-risk student in
+five. A call takes 30 minutes, and the department has decided a retained student is
+worth up to 10 hours of adviser time.
+
+\smallskip
+\textbf{The random variable.} Let $X$ be the number of failures one call prevents.
+It is 1 when the student was going to fail \emph{and} the call works, and 0
+otherwise:
+\[
+E[X] \;=\; 1 \times (0.30 \times 0.2) \;+\; 0 \times 0.94 \;=\; 0.06
+\]
+
+\textbf{Cost per student retained:} one retention takes $1/0.06 \approx 16.7$
+calls, which is $16.7 \times 0.5 \approx 8.3$ hours of adviser time.
+
+\smallskip
+\textbf{Conclusion:} call --- but only just. 8.3 hours is inside the 10-hour limit,
+yet if the flagged list became a little less precise, so that
+$P(\text{fails}\mid\text{flag})$ fell to 0.20, each retention would cost 12.5 hours
+and the programme would no longer pay for itself. Expected value turns ``is this
+model good enough?'' from an opinion into an arithmetic question, which is exactly
+how it should be presented to the people funding the work.
+\end{worked}
+
+\section{The Central Limit Theorem}
+
+\begin{definitionbox}[Central Limit Theorem (CLT)]
+Take samples of size $n$ from \emph{any} distribution with a finite mean $\mu$ and
+standard deviation $\sigma$. As $n$ grows, the distribution of the \emph{sample
+mean} approaches a normal distribution with mean $\mu$ and standard deviation
+$\sigma/\sqrt{n}$ --- regardless of the shape of the original distribution.
+\end{definitionbox}
+
+\dsfig{%
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=4 by 1, horizontal sep=0.6cm},
+  width=4.35cm, height=3.4cm,
+  axis lines=left, ymin=0, ytick=\empty,
+  tick label style={font=\tiny}, title style={font=\tiny\bfseries},
+]
+\nextgroupplot[title={the population ($n{=}1$)}, xmin=0, xmax=6]
+\addplot[draw=accent, fill=accent!18, line width=0.9pt, domain=0.03:6, samples=140]
+  {1.9*exp(-(ln(x)-0.05)^2/(2*0.8^2))/(x*0.8*2.5066)};
+\node[font=\tiny, accent!80!black] at (axis cs:3.6,0.55) {very skewed};
+
+\nextgroupplot[title={means of $n{=}5$}, xmin=0, xmax=6]
+\addplot[draw=goldhl, fill=goldhl!22, line width=0.9pt, domain=0.03:6, samples=140]
+  {1.55*exp(-(ln(x)-0.25)^2/(2*0.42^2))/(x*0.42*2.5066)};
+
+\nextgroupplot[title={means of $n{=}20$}, xmin=0, xmax=6]
+\addplot[draw=secondary, fill=secondary!22, line width=0.9pt, domain=0.03:6, samples=140]
+  {1.35*exp(-(ln(x)-0.32)^2/(2*0.22^2))/(x*0.22*2.5066)};
+
+\nextgroupplot[title={means of $n{=}100$}, xmin=0, xmax=6]
+\addplot[draw=greenhl, fill=greenhl!22, line width=0.9pt, domain=0.03:6, samples=140]
+  {1.28*exp(-(ln(x)-0.35)^2/(2*0.10^2))/(x*0.10*2.5066)};
+\node[font=\tiny, greenhl!55!black, align=center] at (axis cs:3.9,1.6) {normal,\\and narrow};
+\end{groupplot}
+\end{tikzpicture}}%
+{The Central Limit Theorem at work. The population (left) is heavily skewed, yet the
+distribution of \emph{sample means} becomes normal and progressively narrower as $n$ grows.
+The spread shrinks as $\sigma/\sqrt{n}$ --- quadrupling the sample halves the
+uncertainty.}{clt}
+
+\begin{conceptbox}[Why the CLT Is the Most Useful Theorem in the Course]
+It means you can put a confidence interval around an average, and run a hypothesis
+test, \emph{without knowing the shape of the underlying data}. Time on task is
+wildly skewed; the average over 200 students is nevertheless approximately normal,
+so the standard tools apply. That is the entire licence on which \chref{inference}
+operates.
+
+Note also the $\sqrt{n}$: to halve your uncertainty you need \emph{four times} the
+data. This is why ``just collect more data'' has sharply diminishing returns, and
+why it is worth knowing before you promise a stakeholder anything.
+\end{conceptbox}
+
+\begin{pitfall}
+\begin{tight}
+  \item \textbf{Confusing $P(A\mid B)$ with $P(B\mid A)$.} ``99\% of cheating
+        sittings are flagged'' is not ``99\% of flagged sittings are cheating''.
+        See \dsref{base-rate}.
+  \item \textbf{Multiplying probabilities that are not independent.} Two quizzes
+        in the same week are not missed independently: a student who was ill for
+        one was ill for the other, so $P(\text{misses both}) \gg P(A)P(B)$.
+  \item \textbf{Applying the CLT to a single observation.} The theorem is about the
+        distribution of \emph{means}, not of raw values. Individual students' times
+        on task stay skewed no matter how much data you collect.
+\end{tight}
+\end{pitfall}
+
+%---------------------------------------------------------------------
+\begin{conceptbox}[Base Rates in an Early-Warning System]
+Failing a course is not as rare as cheating, but the same arithmetic bites. Suppose
+8\% of a cohort of 1{,}000 eventually fail, and a model catches half of them while
+wrongly flagging 10\% of those who pass. It flags $40$ of the $80$ who fail and
+$92$ of the $920$ who pass, so
+\[
+P(\text{fails} \mid \text{flagged}) = \frac{40}{40 + 92} \approx 30\%.
+\]
+Seven names in ten on the adviser's list would have passed anyway. Compute this
+\emph{before} an outreach programme is designed: a list that is 70\% wrong will
+destroy staff confidence in the system within a term, and may harm the students
+wrongly labelled (\chref{ethics}).
+\end{conceptbox}
+
+%---------------------------------------------------------------------
+\begin{lab}[Simulating the Base-Rate Fallacy]
+Do not take the arithmetic on trust --- generate a million exam sittings and
+count.
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+rng = np.random.default_rng(42)
+
+N          = 1_000_000
+base_rate  = 0.001      # 1 in 1,000 sittings involves misconduct
+detection  = 0.99       # P(flag | misconduct)
+false_flag = 0.01       # P(flag | honest)
+
+cheated = rng.random(N) < base_rate
+p_flag  = np.where(cheated, detection, false_flag)
+flag    = rng.random(N) < p_flag
+
+print("sittings with misconduct:", cheated.sum())
+print("flags raised            :", flag.sum())
+print("flags that were right   :", (flag & cheated).sum())
+print("P(misconduct | flag)    :", (flag & cheated).sum() / flag.sum())
+# ~0.090 -- matches the hand calculation
+
+# Now set false_flag = 0.001 and re-run. Precision jumps to ~50%.
+# Changing detection from 0.99 to 0.999 barely moves it at all.
+\end{lstlisting}
+
+\textbf{The point of the last two lines:} in rare-event detection, effort spent
+reducing false flags is worth vastly more than effort spent raising the detection
+rate. That is a counter-intuitive engineering priority, and it falls straight out
+of Bayes' theorem.
+\end{lab}
+
+%---------------------------------------------------------------------
+\begin{checkpoint}
+\begin{tightnum}
+  \item A plagiarism checker is 95\% accurate: it flags 95\% of copied essays and
+        wrongly flags 5\% of honest ones. 1 essay in 1{,}000 is copied. Roughly
+        what fraction of flagged essays are really copied --- about 95\%, about
+        50\%, or about 2\%? Justify without a calculator.
+  \item Events $A$ and $B$ are mutually exclusive and both have probability 0.3.
+        Are they independent? Show why.
+  \item The CLT says the sample mean becomes normal as $n$ grows. Does it say
+        individual observations become normal?
+\end{tightnum}
+\end{checkpoint}
+
+%---------------------------------------------------------------------
+\begin{chaptersummary}
+\begin{tight}
+  \item Probability is how uncertainty is written down; every classifier output is
+        a probability statement.
+  \item $P(A \cap B) = P(A)P(B)$ only under independence; the addition rule needs
+        the overlap subtracted unless events are mutually exclusive.
+  \item Conditioning shrinks the sample space, which is why $P(A\mid B)$ and
+        $P(B\mid A)$ differ.
+  \item Bayes' theorem converts measurable likelihoods into the posterior you
+        actually want. Under a low base rate, an excellent detector still produces
+        mostly-wrong flags.
+  \item Expected value turns model quality into a cost comparison a stakeholder can
+        act on.
+  \item The CLT makes sample means normal regardless of the population's shape, and
+        uncertainty falls only as $\sqrt{n}$.
+\end{tight}
+\end{chaptersummary}
+
+\begin{reviewq}
+  \item \textbf{(MCQ)} $P(A \cap B) = P(A) \times P(B)$ holds when $A$ and $B$ are:
+        (a)~mutually exclusive (b)~independent (c)~equally likely (d)~always.
+  \item \textbf{(MCQ)} As sample size quadruples, the standard deviation of the
+        sample mean: (a)~quadruples (b)~doubles (c)~halves (d)~is unchanged.
+  \item \textbf{(Short)} State Bayes' theorem and name each of its four parts.
+  \item \textbf{(Short)} Explain the base-rate fallacy to a non-technical manager
+        in three sentences, without using a formula.
+  \item \textbf{(Short)} Why are a student's absences from two labs in the same
+        week not independent, and what does that do to your estimate of
+        $P(\text{misses both})$?
+  \item \textbf{(Applied)} A plagiarism detector flags 90\% of copied assignments
+        and falsely flags 5\% of honest ones. 2\% of assignments are copied. For
+        10{,}000 submissions, build the full table of counts and compute
+        $P(\text{copied} \mid \text{flagged})$. Comment on whether this detector
+        should be used to open disciplinary proceedings automatically.
+  \item \textbf{(Applied)} An early-warning model's flags have
+        $P(\text{fails}\mid\text{flag}) = 0.15$. A call costs 30 minutes of adviser
+        time and prevents the failure for one genuinely at-risk student in four.
+        The department will spend at most 6 adviser-hours per student retained.
+        Using expected value, decide whether to call, show the calculation, and
+        state the break-even value of $P(\text{fails}\mid\text{flag})$.
+\end{reviewq}

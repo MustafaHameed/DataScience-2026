@@ -1,0 +1,355 @@
+%=====================================================================
+\chapter{Capstone: One Problem, Four Settings}\label{ch:capstone}
+%=====================================================================
+\locator{6}{Part VI --- Professional Practice}
+
+\begin{outcomes}
+By the end of this chapter you will be able to:
+\begin{tight}
+  \item \textbf{Execute} a complete learning analytics project from framing to monitoring, unaided.
+  \item \textbf{Transfer} one technical approach across four learning analytics problems, adapting it to each.
+  \item \textbf{Justify} every design decision by reference to the constraint that forced it.
+  \item \textbf{Produce} the four artefacts a professional project delivers.
+  \item \textbf{Assess} your own work against the rubric used to mark it.
+\end{tight}
+\end{outcomes}
+
+\begin{prereq}
+All twenty-seven preceding chapters. This one introduces no new technique --- it asks
+whether you can choose among the ones you have.
+\end{prereq}
+
+\section{The Shared Problem}
+
+Every chapter of this book has worked on student data, but not always on the same
+question. Four questions have recurred --- who will fail a course, what a student
+will get wrong next, which submission was not the student's own work, and which
+course needs redesigning --- and it is worth making explicit now that they are
+\emph{the same problem} in different clothing.
+
+\dsfig{%
+\begin{tikzpicture}[font=\scriptsize,
+  core/.style={rounded corners=5pt, draw=primary, line width=1.4pt, fill=primary!8,
+               text=primary, text width=4.6cm, align=center, font=\scriptsize\bfseries,
+               inner sep=7pt},
+  d/.style={rounded corners=3pt, draw=#1, fill=#1!8, text=#1!50!black,
+            text width=3.3cm, align=center, font=\tiny, inner sep=5pt, minimum height=2.0cm},
+  arr/.style={-{Stealth[length=2.2mm]}, primary!45, line width=0.9pt}]
+
+\node[core] (c) at (5.75,0.4) {%
+  THE COMMON PROBLEM\\[3pt]
+  \normalfont\tiny Detect, early and from behavioural traces, which entities are
+  heading for a bad outcome --- while there is still time to act, and with only as
+  many flags as someone can act on.};
+
+\node[d=lensLA]  (la) at (0,-3.0)     {%
+  {\color{lensLA}\bfseries\faIcon{graduation-cap}~Course Failure}\\[3pt]
+  \textbf{Entity:} student in a course\\
+  \textbf{Bad outcome:} failing\\
+  \textbf{Trace:} clickstream, marks\\
+  \textbf{Budget:} adviser hours};
+
+\node[d=lensPM]  (pm) at (3.85,-3.0)  {%
+  {\color{lensPM}\bfseries\faIcon{puzzle-piece}~Adaptive Practice}\\[3pt]
+  \textbf{Entity:} student and skill\\
+  \textbf{Bad outcome:} a wrong answer\\
+  \textbf{Trace:} quiz attempts\\
+  \textbf{Budget:} practice time};
+
+\node[d=lensIOT] (io) at (7.7,-3.0)   {%
+  {\color{lensIOT}\bfseries\faIcon{chalkboard}~Course Review}\\[3pt]
+  \textbf{Entity:} course offering\\
+  \textbf{Bad outcome:} a poor pass rate\\
+  \textbf{Trace:} section records\\
+  \textbf{Budget:} review panels};
+
+\node[d=lensSEC] (se) at (11.55,-3.0) {%
+  {\color{lensSEC}\bfseries\faIcon{balance-scale}~Integrity Screening}\\[3pt]
+  \textbf{Entity:} submission\\
+  \textbf{Bad outcome:} misconduct\\
+  \textbf{Trace:} text, timing, logs\\
+  \textbf{Budget:} investigators};
+
+\foreach \n in {la,pm,io,se}{\draw[arr] (c) -- (\n);}
+
+\node[anchor=north west, align=left, text width=13.8cm, font=\scriptsize, text=accent!75!black]
+     at (-2.0,-4.6)
+     {\textbf{The differences that matter are not technical.} All four are outcome
+      detection on behavioural traces with a hard capacity constraint. What differs is
+      the \emph{base rate} (from about 35\% to 0.5\%), the \emph{ground-truth lag}
+      (seconds, a term, months or never), whether the people being modelled
+      \emph{know} it and adapt, and what happens to a person when you are wrong. Those
+      four differences determine your design.};
+\end{tikzpicture}}%
+{The common structure beneath four learning analytics problems. Recognising it is the
+point of the whole handout: the technique transfers, and the constraints do
+not.}{capstone-common}
+
+\rowcolors{2}{white}{lightbg}
+\begin{longtable}{@{}L{2.9cm}L{2.5cm}L{2.5cm}L{2.5cm}L{2.6cm}@{}}
+\toprule
+\rowcolor{primary!15}
+& \textbf{Failure} & \textbf{Practice} & \textbf{Course review} & \textbf{Integrity} \\
+\midrule
+\endhead
+Base rate & $\sim$8\% & $\sim$35\% wrong & $\sim$20\% & $\sim$0.5\% \\
+Rows available & thousands & millions & \textbf{dozens} & thousands \\
+Labels? & yes, lagged & yes, instant & yes, few & \textbf{few, biased} \\
+Ground-truth lag & one term & seconds & one term & months, often never \\
+Adapts to the model? & mildly & no & somewhat & \textbf{yes} \\
+Cost of a miss & a lost student & a question too hard & another cohort taught poorly & an unearned degree \\
+Cost of a false alarm & a wasted call & a question too easy & a wasted review & a false accusation \\
+Fairness stakes & \textbf{very high} & moderate & high & \textbf{very high} \\
+Right primary metric & recall @ capacity & log loss, calibration & a ranked list with intervals & precision @ review capacity \\
+Right model class & interpretable & sequence model or boosting & \textbf{very simple} & ensemble + anomaly, human review \\
+Right validation & walk-forward, by cohort & by student and by time & chronological & strictly chronological \\
+\bottomrule
+\end{longtable}
+
+\begin{conceptbox}[Read That Table Downwards, Then Across]
+Downwards, it is four independent project briefs. Across, it is the answer to
+``what actually changes between problems?'' --- and the answer is almost never the
+algorithm. It is the base rate, the labels, the lag, whether people adapt, and the
+stakes. A graduate who can reason across that table can work on any learning
+analytics team.
+\end{conceptbox}
+
+\section{The Capstone Brief}
+
+\begin{definitionbox}[Your Task]
+Choose \textbf{one} problem from \dsref{capstone-common}. Execute a complete project
+on it, from framing to monitoring plan. Then write one page explaining how your
+design would have to change if you moved it to a \emph{different} one of the four
+--- naming the specific constraint that forces each change.
+\end{definitionbox}
+
+\dsfig{%
+\begin{tikzpicture}[font=\scriptsize,
+  st/.style={rounded corners=3pt, draw=#1, fill=#1!8, text=#1!50!black,
+             text width=2.45cm, align=center, font=\tiny\bfseries, minimum height=0.85cm},
+  arr/.style={-{Stealth[length=2mm]}, primary!55, line width=0.95pt},
+  ch/.style={font=\tiny\itshape, text=gray!55!black, align=center, text width=2.6cm}]
+
+\node[st=primary]   (a) at (0,0)      {1. FRAME\\{\tiny 6 questions}};
+\node[st=secondary] (b) at (2.85,0)   {2. AUDIT\\{\tiny 6 dimensions}};
+\node[st=tealhl]    (c) at (5.7,0)    {3. EXPLORE};
+\node[st=goldhl]    (d) at (8.55,0)   {4. BASELINE};
+\node[st=greenhl]   (e) at (11.4,0)   {5. FEATURES};
+\node[st=purplehl]  (f) at (0,-2.55)  {6. MODEL};
+\node[st=accent]    (g) at (2.85,-2.55){7. EVALUATE\\{\tiny \& threshold}};
+\node[st=lensSEC]   (h) at (5.7,-2.55) {8. FAIRNESS\\{\tiny \& explain}};
+\node[st=lensIOT]   (i) at (8.55,-2.55){9. DEPLOY\\{\tiny plan}};
+\node[st=lensPM]    (j) at (11.4,-2.55){10. MONITOR\\{\tiny plan}};
+
+\foreach \x/\y in {a/b,b/c,c/d,d/e}{\draw[arr] (\x) -- (\y);}
+\draw[arr] (e.south) .. controls +(0,-1.1) and +(0,1.1) .. (f.north);
+\foreach \x/\y in {f/g,g/h,h/i,i/j}{\draw[arr] (\x) -- (\y);}
+
+\node[ch] at (0,-1.1)     {Ch.\ 2 --- decision, unit, target, timing, criterion, baseline};
+\node[ch] at (2.85,-1.1)  {Ch.\ 3, 7 --- quality, missingness, leakage};
+\node[ch] at (5.7,-1.1)   {Ch.\ 8 --- distributions, relationships, confounders};
+\node[ch] at (8.55,-1.1)  {Ch.\ 11 --- beat it or stop};
+\node[ch] at (11.4,-1.1)  {Ch.\ 15, 19 --- windows, lags, recency, trend};
+\node[ch] at (0,-3.65)    {Ch.\ 12--18 --- simplest that works};
+\node[ch] at (2.85,-3.65) {Ch.\ 14 --- PR curve, cost-based threshold};
+\node[ch] at (5.7,-3.65)  {Ch.\ 25 --- subgroups, counterfactuals};
+\node[ch] at (8.55,-3.65) {Ch.\ 23, 24 --- pipeline, serving, rollback};
+\node[ch] at (11.4,-3.65) {Ch.\ 24 --- four layers, drift, retrain};
+\end{tikzpicture}}%
+{The ten-step capstone process, with the chapter that supplies each step. If you can carry
+a problem through all ten and justify each choice, you have completed this
+course.}{capstone-steps}
+
+\section{The Four Deliverables}
+
+\rowcolors{2}{white}{defbg}
+\begin{longtable}{@{}L{3.4cm}L{4.4cm}L{6.2cm}@{}}
+\toprule
+\rowcolor{primary!15}
+\textbf{Artefact} & \textbf{Audience} & \textbf{Must contain} \\
+\midrule
+\endhead
+Technical report (8--12 pp) & Peer / examiner & Framing, audit, method, validation scheme, results with uncertainty, subgroup performance, limitations (\chref{research}) \\
+Reproducible repository & Anyone, in a year & Pinned environment, fixed seeds, one command that regenerates every figure (\chref{research}) \\
+One-page decision brief & The sponsor & Bottom line up front, cost, recommendation, the one caveat that changes the decision (\chref{communication}) \\
+Model card & The record & Intended and out-of-scope use, data, subgroup metrics, ethical review, contest route (\chref{ethics}) \\
+\bottomrule
+\end{longtable}
+
+\section{Marking Rubric --- Assess Yourself First}
+
+\rowcolors{2}{white}{lightbg}
+\begin{longtable}{@{}L{3.6cm}L{1.6cm}L{4.3cm}L{4.3cm}@{}}
+\toprule
+\rowcolor{primary!15}
+\textbf{Criterion} & \textbf{Weight} & \textbf{Strong work} & \textbf{Weak work} \\
+\midrule
+\endhead
+Framing & 15\% & All six questions answered; baseline identified before modelling & ``Predict X'' with no decision or baseline \\
+Data handling & 15\% & Audited, leakage checked, missingness mechanism reasoned about & Loaded and modelled \\
+Method choice & 15\% & Simplest adequate model, justified by a constraint & Most complex model available, unjustified \\
+Evaluation & 20\% & Right metric for the base rate; threshold from costs; validation matches deployment & Accuracy on a random split \\
+Ethics \& fairness & 15\% & Subgroup metrics, criterion chosen and defended, contest route & Mentioned in a closing paragraph \\
+Operations & 10\% & Serving pattern justified; four-layer monitoring; retraining trigger & ``Then we deploy it'' \\
+Communication & 10\% & Conclusion first; uncertainty in natural frequencies; three audiences served & Method narrated chronologically \\
+\bottomrule
+\end{longtable}
+
+\begin{alertbox}[The Three Things That Sink Capstone Projects]
+\begin{tightnum}
+  \item \textbf{An unbelievably good result.} 99\% accuracy on a hard problem is
+        leakage until proven otherwise (\chref{wrangling}). Examiners check this
+        first, and finding it yourself is worth more marks than hiding it.
+  \item \textbf{Accuracy on an imbalanced problem.} Reporting 97\% where 97\% is the
+        majority class demonstrates that \chref{evaluation} was not understood.
+  \item \textbf{No baseline.} Without it, no result can be shown to be worth
+        anything, and the entire project is unassessable.
+\end{tightnum}
+\end{alertbox}
+
+%---------------------------------------------------------------------
+\begin{conceptbox}[The Same Project, Moved]
+\begin{tight}
+  \item \textbf{From adaptive practice to course failure.} Labels go from instant to
+        a term late, rows from millions to thousands, and each prediction now
+        triggers an intervention on a person with rights. The sequence model you
+        were free to use gives way to an interpretable one, and the counterfactual
+        explanation becomes a requirement.
+  \item \textbf{From course failure to adaptive practice.} The fairness constraint
+        relaxes --- a wrong prediction costs one question that is too easy --- so a
+        black box is acceptable. That is a genuine gain in accuracy, obtained by
+        leaving the hardest constraint behind; say so honestly rather than claiming
+        the model improved.
+  \item \textbf{From course failure to course review.} Rows collapse from thousands
+        to a few dozen offerings. Ensembles cannot be justified on 30 rows, and the
+        entity becomes a course and, behind it, a lecturer, so the stakes move to
+        how staff are judged.
+  \item \textbf{Into integrity screening, from anywhere.} This is the single
+        largest adjustment in the book. Assume students will study the detector and
+        work around it; choose features by how hard they are to fake; remember that
+        your labels contain only the cases somebody caught; and set the threshold
+        from the investigators' capacity and the cost of a false accusation, never
+        from 0.5.
+\end{tight}
+\end{conceptbox}
+
+%---------------------------------------------------------------------
+\begin{lab}[The Capstone Skeleton]
+\begin{lstlisting}[language=Python]
+"""capstone.py -- one command regenerates every figure in the report."""
+import random, numpy as np
+SEED = 42
+random.seed(SEED); np.random.seed(SEED)
+
+# ---- 1. FRAME (Ch 2) -- written down BEFORE any data is loaded --------
+FRAME = {
+    "decision":  "Which 20% of students receive the limited intervention.",
+    "unit":      "one student in one course offering, per week",
+    "target":    "fails or withdraws by the end of term",
+    "timing":    "features from strictly before the prediction point",
+    "criterion": "recall >= 0.70 at a flag rate <= 0.20",
+    "baseline":  "current rule; measure it FIRST",
+}
+
+# ---- 2-3. AUDIT and EXPLORE (Ch 3, 7, 8) ------------------------------
+audit(df)                     # completeness, validity, uniqueness, volume
+assert not leaks(features, cutoff=PREDICTION_TIME)   # Ch 7: the fatal error
+
+# ---- 4. BASELINE FIRST (Ch 11). Never skip. ---------------------------
+base = current_rule(df)
+print("baseline:", score(base))          # everything is measured against this
+
+# ---- 5-6. FEATURES and MODEL (Ch 15, 19) ------------------------------
+X = build_features(df)        # windows, lags, recency, trend, per-student z-scores
+model = fit(X, y, cv=correct_cv_for_problem())   # walk-forward / group / stratified
+
+# ---- 7. EVALUATE: right metric, cost-based threshold (Ch 14) ----------
+report_pr_curve(model, X_te, y_te)                   # NOT roc if positives are rare
+thr = threshold_from_costs(cost_fp=COST_FP, cost_fn=COST_FN)
+
+# ---- 8. FAIRNESS (Ch 25) ---------------------------------------------
+fairness_report(y_te, y_pred, y_score, group=protected_attribute)
+assert recall_gap() < 0.05, "subgroup recall gap too large -- do not deploy"
+
+# ---- 9-10. DEPLOY and MONITOR plans (Ch 23, 24) ----------------------
+write_model_card(FRAME, metrics, subgroup_metrics, limitations, contest_route)
+write_monitoring_plan(layers=["inputs", "predictions", "outcomes", "business"])
+\end{lstlisting}
+
+\textbf{Notice what this skeleton enforces:} the frame exists before the data, the
+baseline exists before the model, the leakage check is an assertion rather than an
+intention, and the fairness gap can block deployment. Those four lines are the
+difference between a student project and a professional one.
+\end{lab}
+
+%---------------------------------------------------------------------
+\begin{checkpoint}
+\begin{tightnum}
+  \item Your capstone model reaches 0.97 accuracy on a problem where 6\% of cases are
+        positive. What are the first two things you check, in order?
+  \item You built the adaptive-practice model and are asked to move the approach to
+        course-failure early warning. Name the three constraints that change and
+        what each forces you to do differently.
+  \item Which single deliverable of the four would a sponsor read, and what must be
+        in its first two sentences?
+\end{tightnum}
+\end{checkpoint}
+
+%---------------------------------------------------------------------
+\begin{chaptersummary}
+\begin{tight}
+  \item Course failure, adaptive practice, course review and integrity screening are
+        the same problem: early detection of a bad outcome from behavioural traces
+        under a capacity constraint.
+  \item What differs between them is the base rate, label availability,
+        ground-truth lag, whether the people modelled adapt, and the human stakes
+        --- not the algorithm.
+  \item The ten-step process runs framing $\rightarrow$ audit $\rightarrow$ explore
+        $\rightarrow$ baseline $\rightarrow$ features $\rightarrow$ model
+        $\rightarrow$ evaluate $\rightarrow$ fairness $\rightarrow$ deploy
+        $\rightarrow$ monitor.
+  \item Deliver four artefacts: technical report, reproducible repository, one-page
+        decision brief, model card.
+  \item Projects fail on leakage, on accuracy under imbalance, and on the absence of
+        a baseline --- all three preventable in the first week.
+  \item The mark of competence is not building the most complex model, but choosing
+        the simplest one the constraints permit and saying which constraint forced
+        each choice.
+\end{tight}
+\end{chaptersummary}
+
+\begin{reviewq}
+  \item \textbf{(Short)} State, in one sentence each, the four properties that
+        distinguish the four learning analytics problems from one another.
+  \item \textbf{(Short)} Why is ``we used gradient boosting because it was most
+        accurate'' a weaker justification than ``we used logistic regression because
+        advisers must be able to explain the decision to a student''?
+  \item \textbf{(Short)} Give the three checks an examiner performs first on a
+        suspiciously good result.
+  \item \textbf{(Applied)} Complete the full ten-step process for one problem of your
+        choice. Produce all four deliverables. Then write the one-page transfer
+        analysis required by the brief.
+  \item \textbf{(Applied)} Take a project you have already completed --- in this or
+        another module --- and mark it against the rubric above. Identify the two
+        criteria on which it scored worst and write what you would do differently.
+  \item \textbf{(Applied)} You are given eight terms of records for 30 course
+        offerings and asked for a model predicting which will have a pass rate below
+        60\% next term. Write the honest one-paragraph response you would send the
+        dean, including what you can and cannot deliver, and what you would do
+        instead.
+\end{reviewq}
+
+\begin{center}
+\vspace{6pt}
+\begin{tcolorbox}[enhanced, width=0.94\textwidth, colback=primary!5,
+  colframe=primary, boxrule=0pt, leftrule=5pt, arc=3pt, top=8pt, bottom=8pt]
+\small
+\textbf{\color{primary}A closing word.} You began this handout being told that data
+science turns data into understanding and action. Twenty-eight chapters later, the
+part that turned out to be hard was never the modelling. It was framing the question
+so that an answer would matter, getting data honest enough to trust, choosing a
+metric that reflected the real cost of being wrong, and explaining the result to
+the adviser, the dean and the student who had to act on it. The algorithms are the
+easy part, and they are freely available to everyone. The judgement is not.
+\end{tcolorbox}
+\end{center}
