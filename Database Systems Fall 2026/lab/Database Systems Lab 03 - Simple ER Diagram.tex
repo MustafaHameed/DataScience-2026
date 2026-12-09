@@ -1,0 +1,201 @@
+% Build from this folder:
+% pdflatex "Database Systems Lab 03 - Simple ER Diagram.tex"
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usetikzlibrary{shapes.geometric,positioning}
+
+\definecolor{primary}{HTML}{173F5F}
+\definecolor{accent}{HTML}{087E5B}
+\definecolor{lightbg}{HTML}{EEF5F8}
+\definecolor{subtle}{HTML}{5C6B73}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\color{subtle}\scriptsize CS-103 / DATABASE SYSTEMS / FALL 2026}
+\fancyfoot[R]{\color{subtle}\scriptsize\thepage/2}
+
+\tikzset{
+  entity/.style={draw=primary,fill=primary!8,very thick,
+                 rectangle,minimum width=3.1cm,minimum height=1cm},
+  relationship/.style={draw=accent,fill=accent!10,very thick,
+                 diamond,aspect=2.2,inner sep=1pt},
+  attribute/.style={draw=subtle,fill=white,ellipse,
+                 minimum width=2.2cm,minimum height=.7cm},
+  key/.style={attribute,font=\bfseries}
+}
+\newcommand{\step}[2]{%
+  \vspace{3pt}\noindent
+  \colorbox{accent}{\parbox[c][6mm][c]{7mm}{\centering\bfseries\color{white}#1}}%
+  \hspace{2mm}\textbf{\large #2}\par\smallskip
+}
+\newcommand{\note}[2]{%
+  \colorbox{lightbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \textbf{#1.} #2}}}
+\pdfinfo{/Title (Database Systems Lab 03 - Simple ER Diagram)}
+
+\begin{document}
+
+\begin{minipage}[c]{1.5cm}
+  \IfFileExists{../assets/iub-logo.png}
+    {\includegraphics[height=1.15cm]{../assets/iub-logo.png}}{}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.70\linewidth}\centering
+  {\bfseries\color{primary}THE ISLAMIA UNIVERSITY OF BAHAWALPUR}\\[-1pt]
+  {\small\color{subtle}Department of Information Technology}
+\end{minipage}\hfill
+\begin{minipage}[c]{1.5cm}\raggedleft
+  \IfFileExists{../assets/dit-logo.png}
+    {\includegraphics[height=1.15cm]{../assets/dit-logo.png}}{}
+\end{minipage}
+
+\vspace{7pt}
+{\small\bfseries\color{accent}CS-103 / BSIT / FALL 2026}\\[3pt]
+{\Huge\bfseries\color{primary}Database Systems}\\[1pt]
+{\LARGE Lab 03: Simple ER Diagram}
+
+\vspace{3pt}
+{\color{subtle}Draw an entity-relationship diagram before creating database
+tables. No computer is required for this lab.}
+
+\vspace{7pt}
+\note{Learning outcome}{Identify entities, attributes, primary-key
+attributes, relationships, and one-to-one (1:1), one-to-many (1:M), or
+many-to-many (M:N) cardinality.}
+
+\section*{Basic ER symbols}
+\begin{center}
+\begin{tabularx}{.95\linewidth}{>{\centering\arraybackslash}m{3cm}X
+                                >{\centering\arraybackslash}m{3cm}}
+\begin{tikzpicture}
+\node[entity]{ENTITY};
+\end{tikzpicture}
+&
+\textbf{Entity:} a person, place, thing, or event about which data is stored.
+&
+Example: \texttt{STUDENT}
+\\[9pt]
+\begin{tikzpicture}
+\node[attribute]{Attribute};
+\end{tikzpicture}
+&
+\textbf{Attribute:} a property of an entity.
+&
+Example: \texttt{StudentName}
+\\[9pt]
+\begin{tikzpicture}
+\node[relationship]{RELATION};
+\end{tikzpicture}
+&
+\textbf{Relationship:} an association between entities.
+&
+Example: \texttt{ENROLS}
+\end{tabularx}
+\end{center}
+
+\step{1}{Understand the small example}
+A student can enrol in many courses. A course can have many students.
+Therefore, the relationship is \textbf{M:N}.
+
+\begin{center}
+\begin{tikzpicture}[node distance=2cm]
+\node[entity] (student) {STUDENT};
+\node[attribute,above left=5mm and -5mm of student] (sid) {\textbf{StudentID}};
+\node[attribute,below left=5mm and -7mm of student] (sname) {StudentName};
+\node[attribute,below=5mm of student] (semester) {Semester};
+
+\node[relationship,right=2.2cm of student] (enrols) {ENROLS};
+\node[entity,right=2.2cm of enrols] (course) {COURSE};
+\node[attribute,above right=5mm and -6mm of course] (cid) {\textbf{CourseID}};
+\node[attribute,below right=5mm and -9mm of course] (ctitle) {CourseTitle};
+\node[attribute,below=5mm of course] (credits) {CreditHours};
+
+\draw (student) -- node[above]{M} (enrols);
+\draw (enrols) -- node[above]{N} (course);
+\draw (student) -- (sid);
+\draw (student) -- (sname);
+\draw (student) -- (semester);
+\draw (course) -- (cid);
+\draw (course) -- (ctitle);
+\draw (course) -- (credits);
+\end{tikzpicture}
+\end{center}
+
+\note{Key attribute}{\texttt{StudentID} and \texttt{CourseID} uniquely
+identify their entities. In hand-drawn ER diagrams, underline key
+attributes.}
+
+\newpage
+
+\section*{Lab task: Department course system}
+\textbf{Read this description:}
+
+A department offers many courses, but each course belongs to one department.
+Each course is taught by one instructor. An instructor can teach many
+courses. A student can take many courses, and a course can have many students.
+
+Available data:
+
+\begin{center}
+\begin{tabularx}{.94\linewidth}{@{}>{\bfseries\color{white}\columncolor{primary}}p{3cm}X@{}}
+Entity & Attributes \\ \hline
+DEPARTMENT & DepartmentCode (key), DepartmentName \\
+INSTRUCTOR & InstructorID (key), InstructorName \\
+COURSE & CourseID (key), CourseTitle, CreditHours \\
+STUDENT & StudentID (key), StudentName, Semester \\
+\end{tabularx}
+\end{center}
+
+\step{1}{Identify the parts}
+Write one relationship name for each pair:
+
+\begin{center}
+\begin{tabularx}{.94\linewidth}{@{}>{\bfseries}p{5cm}X@{}}
+DEPARTMENT -- COURSE & Relationship: \hrulefill \\
+INSTRUCTOR -- COURSE & Relationship: \hrulefill \\
+STUDENT -- COURSE & Relationship: \hrulefill
+\end{tabularx}
+\end{center}
+
+\step{2}{Write the cardinality}
+\begin{center}
+\begin{tabularx}{.94\linewidth}{@{}Xcc@{}}
+\rowcolor{primary}\color{white}\bfseries Entities &
+\color{white}\bfseries One side & \color{white}\bfseries Many side \\
+DEPARTMENT and COURSE & & \\
+INSTRUCTOR and COURSE & & \\
+STUDENT and COURSE & & \\
+\end{tabularx}
+\end{center}
+
+\step{3}{Draw the ER diagram}
+Use the following symbols:
+\begin{itemize}[leftmargin=*,nosep]
+  \item Rectangle for each entity
+  \item Oval for each attribute
+  \item Diamond for each relationship
+  \item Underline primary-key attributes
+  \item Write 1, M, or N beside each connecting line
+\end{itemize}
+
+\vspace{3pt}
+\noindent\fbox{\parbox[c][4.5cm][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+  \centering\color{subtle}Draw your ER diagram here.}}
+
+\vspace{5pt}
+\note{Step 4: Check and submit}{Confirm that the diagram has four entities,
+all attributes, four underlined keys, three labeled relationships, and
+cardinality on every line. Submit the diagram; be ready to explain why
+STUDENT--COURSE is M:N.}
+
+\end{document}

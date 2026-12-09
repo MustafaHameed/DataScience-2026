@@ -1,0 +1,188 @@
+% Build from this folder:
+% pdflatex "Database Systems Lab 02 - Basic SQL Operations.tex"
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{173F5F}
+\definecolor{accent}{HTML}{087E5B}
+\definecolor{lightbg}{HTML}{EEF5F8}
+\definecolor{subtle}{HTML}{5C6B73}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\color{subtle}\scriptsize CS-103 / DATABASE SYSTEMS / FALL 2026}
+\fancyfoot[R]{\color{subtle}\scriptsize\thepage/2}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{accent},
+  commentstyle=\itshape\color{subtle},
+  stringstyle=\color{primary},
+  backgroundcolor=\color{lightbg},
+  frame=single,
+  rulecolor=\color{primary!20},
+  framesep=6pt,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true
+}
+\newcommand{\step}[2]{%
+  \vspace{4pt}\noindent
+  \colorbox{accent}{\parbox[c][6mm][c]{7mm}{\centering\bfseries\color{white}#1}}%
+  \hspace{2mm}\textbf{\large #2}\par\smallskip
+}
+\newcommand{\note}[2]{%
+  \colorbox{lightbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    \textbf{#1.} #2}}}
+\hypersetup{hidelinks}
+\pdfinfo{/Title (Database Systems Lab 02 - Basic SQL Operations)}
+
+\begin{document}
+
+\begin{minipage}[c]{1.5cm}
+  \IfFileExists{../assets/iub-logo.png}
+    {\includegraphics[height=1.15cm]{../assets/iub-logo.png}}{}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.70\linewidth}\centering
+  {\bfseries\color{primary}THE ISLAMIA UNIVERSITY OF BAHAWALPUR}\\[-1pt]
+  {\small\color{subtle}Department of Information Technology}
+\end{minipage}\hfill
+\begin{minipage}[c]{1.5cm}\raggedleft
+  \IfFileExists{../assets/dit-logo.png}
+    {\includegraphics[height=1.15cm]{../assets/dit-logo.png}}{}
+\end{minipage}
+
+\vspace{7pt}
+{\small\bfseries\color{accent}CS-103 / BSIT / FALL 2026}\\[3pt]
+{\Huge\bfseries\color{primary}Database Systems}\\[1pt]
+{\LARGE Lab 02: Basic SQL Operations}
+
+\vspace{3pt}
+{\color{subtle}Use MySQL Workbench to read and change the \texttt{Students} table
+created in Lab 01.}
+
+\vspace{8pt}
+\note{Learning outcome}{Write simple \texttt{SELECT}, \texttt{INSERT},
+\texttt{UPDATE}, and \texttt{DELETE} statements using a primary key and a
+\texttt{WHERE} condition.}
+
+\section*{Before you start}
+\begin{itemize}[leftmargin=*,nosep]
+  \item Start MySQL84 and open the \textbf{BSIT DBMS Lab} connection.
+  \item Lab 01 must already have created \texttt{BSIT\_DBMS.Students}.
+  \item Open \texttt{lab02\_basic\_sql.sql}. Execute small sections, not
+        the whole file at once.
+\end{itemize}
+
+\step{1}{Check the table}
+\begin{lstlisting}[language=SQL]
+USE BSIT_DBMS;
+
+SELECT StudentID, StudentName, Semester, CGPA
+FROM Students
+ORDER BY StudentID;
+\end{lstlisting}
+
+Check that five rows (StudentID 101--105) appear.
+
+\step{2}{Filter and sort rows}
+\begin{lstlisting}[language=SQL]
+SELECT StudentID, StudentName, CGPA
+FROM Students
+WHERE Semester = 3 AND CGPA >= 3.70;
+\end{lstlisting}
+
+Expected StudentIDs: \textbf{102, 103, 104}.
+
+\begin{lstlisting}[language=SQL]
+SELECT StudentID, StudentName, CGPA
+FROM Students
+ORDER BY CGPA DESC;
+\end{lstlisting}
+
+Fatima should appear first.
+
+\note{Remember}{The command order is \texttt{SELECT}, \texttt{FROM},
+\texttt{WHERE}, then \texttt{ORDER BY}. \texttt{WHERE} chooses rows before
+they are displayed.}
+
+\newpage
+
+\step{3}{Insert one temporary row}
+\begin{lstlisting}[language=SQL]
+INSERT INTO Students
+    (StudentID, StudentName, Semester, CGPA)
+VALUES
+    (106, 'Sana', 4, 3.60);
+\end{lstlisting}
+
+Run:
+
+\begin{lstlisting}[language=SQL]
+SELECT * FROM Students WHERE StudentID = 106;
+\end{lstlisting}
+
+\step{4}{Update the new row}
+\begin{lstlisting}[language=SQL]
+UPDATE Students
+SET CGPA = 3.75
+WHERE StudentID = 106;
+
+SELECT * FROM Students WHERE StudentID = 106;
+\end{lstlisting}
+
+The result should show CGPA \textbf{3.75}. Always test the condition with
+\texttt{SELECT} before using \texttt{UPDATE}.
+
+\step{5}{Delete the temporary row}
+\begin{lstlisting}[language=SQL]
+DELETE FROM Students
+WHERE StudentID = 106;
+
+SELECT StudentID, StudentName, Semester, CGPA
+FROM Students
+ORDER BY StudentID;
+\end{lstlisting}
+
+The original five students should remain.
+
+\step{6}{Check your work}
+Run:
+
+\begin{lstlisting}[language=SQL]
+SELECT COUNT(*) AS TotalStudents
+FROM Students;
+\end{lstlisting}
+
+\textbf{Expected result:} \texttt{TotalStudents = 5}.
+
+\begin{tabularx}{\linewidth}{@{}>{\columncolor{primary}}X
+  >{\raggedright\arraybackslash}X@{}}
+  \color{white}\bfseries Submit &
+  Save \texttt{lab02\_basic\_sql.sql} and one screenshot showing:
+  the query, its Result Grid, and no errors in Action Output. \\
+\end{tabularx}
+
+\vspace{5pt}
+\note{Safety}{Run \texttt{UPDATE} and \texttt{DELETE} only with a suitable
+\texttt{WHERE} condition. The lab uses StudentID 106 so that only the
+temporary row is changed.}
+
+\vspace{8pt}
+{\small\color{subtle}If StudentID 106 already exists, delete only that
+temporary lab row and repeat Step 3. The supplied SQL file includes a reset
+so it can be run again safely.}
+
+\end{document}
