@@ -1,238 +1,267 @@
 ############################################################
-# DATA SCIENCE BASICS WITH R – ENHANCED COMMENTARY
-# Dataset: mtcars (Built-in R dataset)
+# Exploratory Data Analysis (EDA) with mtcars
+# Companion script for mtcars_EDA_Handout.qmd
 #
-# Learning Objectives:
-# 1. Understand the structure of a dataset
-# 2. Perform basic Exploratory Data Analysis (EDA)
-# 3. Visualize data using histograms and scatter plots
-# 4. Apply filtering, subsetting, and aggregation
-#
-# Context:
-# These steps represent the FIRST phase of any
-# data science or machine learning workflow.
+# Workflow:
+# 1. Ask a question
+# 2. Inspect structure and quality
+# 3. Summarize distributions
+# 4. Visualize groups and relationships
+# 5. Interpret patterns with limitations
 ############################################################
 
+# ----------------------------------------------------------
+# 1. Prepare the working dataset
+# ----------------------------------------------------------
 
-# ==========================================================
-# 1. Viewing the Dataset
-# ==========================================================
+# mtcars is built into R, so no file or package installation is required.
+data(mtcars)
 
-# View() opens the dataset in a tabular, spreadsheet-like format.
-# This is useful for:
-# - Getting an intuitive feel for the data
-# - Checking column names and values
-# - Spotting obvious issues (e.g., extreme values)
-#
-# Note: View() does NOT modify the data.
-View(mtcars)
+# Keep the original data unchanged and correct the analysis types in a copy.
+# Numeric codes for cyl, vs, am, gear, and carb represent categories.
+cars <- mtcars
+cars$cyl <- factor(cars$cyl)
+cars$am <- factor(cars$am, levels = c(0, 1),
+                  labels = c("Automatic", "Manual"))
+cars$vs <- factor(cars$vs, levels = c(0, 1),
+                  labels = c("V-shaped", "Straight"))
+cars$gear <- factor(cars$gear)
+cars$carb <- factor(cars$carb)
 
+# Main question:
+# Which vehicle characteristics are associated with fuel economy,
+# and how confident can we be in the observed patterns?
 
-# ==========================================================
-# 2. Checking Dataset Dimensions
-# ==========================================================
+# ----------------------------------------------------------
+# 2. Inspect the table
+# ----------------------------------------------------------
 
-# dim() returns a vector:
-# [1] Number of rows (observations)
-# [2] Number of columns (features/variables)
-#
-# In mtcars:
-# - Each row represents a car
-# - Each column represents a measured attribute
-dim(mtcars)
+# dim() reports rows (observations) and columns (variables).
+dim(cars)
 
+# head() and tail() reveal the layout without printing all rows.
+head(cars, 5)
+tail(cars, 3)
+names(cars)
+str(cars)
 
-# ==========================================================
-# 3. Previewing Data Values
-# ==========================================================
+# The official documentation explains units and source.
+# Uncomment this line in an interactive R session:
+# ?mtcars
 
-# head() shows the first 6 observations by default.
-# This is useful for verifying that data loaded correctly.
-head(mtcars)
+# Basic checks: missing values and complete duplicate rows.
+missing_by_column <- colSums(is.na(cars))
+duplicate_rows <- sum(duplicated(cars))
 
-# head(n = 3) explicitly limits the output to the first 3 rows.
-# Helpful when datasets are large.
-head(mtcars, n = 3)
+print(missing_by_column)
+cat("Duplicate rows:", duplicate_rows, "\n")
 
-# tail() displays the last 6 observations.
-# Often used to ensure the dataset is complete.
-tail(mtcars)
+# Fail explicitly if the expected teaching dataset has changed.
+stopifnot(
+  nrow(cars) == 32,
+  ncol(cars) == 11,
+  all(missing_by_column == 0),
+  duplicate_rows == 0
+)
 
+# ----------------------------------------------------------
+# 3. Summarize numeric variables
+# ----------------------------------------------------------
 
-# ==========================================================
-# 4. Understanding Dataset Documentation
-# ==========================================================
+numeric_variables <- c("mpg", "hp", "wt", "disp", "drat", "qsec")
+summary(cars[numeric_variables])
 
-# ?mtcars opens the official help file for the dataset.
-# This explains:
-# - What each variable means
-# - Measurement units
-# - Data source
-#
-# Always consult documentation BEFORE analysis.
-?mtcars
+# A focused five-number summary plus mean and standard deviation for MPG.
+mpg_summary <- c(
+  minimum = min(cars$mpg),
+  q1 = unname(quantile(cars$mpg, 0.25)),
+  median = median(cars$mpg),
+  mean = mean(cars$mpg),
+  q3 = unname(quantile(cars$mpg, 0.75)),
+  maximum = max(cars$mpg),
+  standard_deviation = sd(cars$mpg)
+)
+print(round(mpg_summary, 2))
 
+# Assertions connect the implementation to the values discussed in the handout.
+stopifnot(
+  isTRUE(all.equal(round(mean(cars$mpg), 2), 20.09)),
+  isTRUE(all.equal(round(sd(cars$mpg), 2), 6.03))
+)
 
-# ==========================================================
-# 5. Inspecting Dataset Structure
-# ==========================================================
+# ----------------------------------------------------------
+# 4. Summarize categorical variables
+# ----------------------------------------------------------
 
-# str() reveals:
-# - Variable names
-# - Data types (numeric, integer, factor)
-# - Sample values
-#
-# This step is crucial before modeling because:
-# - Machine learning algorithms expect correct data types
-# - Categorical variables may need encoding
-str(mtcars)
+categorical_variables <- c("cyl", "am", "gear", "vs", "carb")
+category_counts <- lapply(cars[categorical_variables], table)
+print(category_counts)
 
+# Proportions support comparison, while counts retain sample-size context.
+cat("\nCylinder percentages:\n")
+print(round(prop.table(table(cars$cyl)) * 100, 1))
+cat("\nTransmission percentages:\n")
+print(round(prop.table(table(cars$am)) * 100, 1))
 
-# ==========================================================
-# 6. Summary Statistics
-# ==========================================================
+# ----------------------------------------------------------
+# 5. Examine numeric distributions
+# ----------------------------------------------------------
 
-# summary() computes descriptive statistics for each variable.
-# For numeric variables, it shows:
-# - Minimum and maximum
-# - Mean and median
-# - First and third quartiles
-#
-# This helps identify:
-# - Data spread
-# - Central tendency
-# - Possible outliers
-summary(mtcars)
+# A histogram shows the shape of a numeric variable.
+hist(
+  cars$mpg,
+  breaks = 8,
+  col = "steelblue",
+  border = "white",
+  main = "Distribution of MPG",
+  xlab = "Miles per gallon",
+  ylab = "Number of cars"
+)
+abline(v = mean(cars$mpg), col = "darkred", lwd = 2, lty = 2)
+legend("topright", "Mean", col = "darkred", lty = 2, lwd = 2, bty = "n")
 
+# A boxplot summarizes spread and flags possible unusual observations.
+# Such observations require investigation; they are not automatically errors.
+boxplot(
+  cars$mpg,
+  horizontal = TRUE,
+  col = "lightblue",
+  main = "Boxplot of MPG",
+  xlab = "Miles per gallon"
+)
 
-# ==========================================================
-# 7. Histogram: Distribution of MPG
-# ==========================================================
+# Use a bar chart, not a histogram, for category counts.
+barplot(
+  table(cars$cyl),
+  col = c("lightgreen", "gold", "salmon"),
+  main = "Cars by Number of Cylinders",
+  xlab = "Cylinders",
+  ylab = "Count"
+)
 
-# A histogram shows how frequently values occur.
-# Here, we examine the distribution of fuel efficiency (mpg).
-#
-# Questions answered:
-# - Are most cars fuel-efficient or not?
-# - Is the distribution skewed?
-hist(mtcars$mpg,
-     col  = "steelblue",        # Improves visual clarity
-     main = "Histogram of MPG",
-     xlab = "Miles Per Gallon (MPG)",
-     ylab = "Frequency")
+# ----------------------------------------------------------
+# 6. Compare a numeric outcome across categories
+# ----------------------------------------------------------
 
+boxplot(
+  mpg ~ cyl,
+  data = cars,
+  col = c("lightgreen", "gold", "salmon"),
+  main = "MPG by Cylinder Count",
+  xlab = "Cylinders",
+  ylab = "Miles per gallon"
+)
 
-# ==========================================================
-# 8. Histogram: Number of Gears
-# ==========================================================
+# Report group size as well as center and spread.
+mpg_by_cyl <- aggregate(
+  mpg ~ cyl,
+  data = cars,
+  FUN = function(x) {
+    c(n = length(x), mean = mean(x), median = median(x), sd = sd(x))
+  }
+)
+print(mpg_by_cyl)
 
-# Although 'gear' is numeric, it represents categories (3, 4, 5).
-# This histogram shows how cars are distributed across gear types.
-#
-# This is useful for:
-# - Understanding class imbalance
-# - Preparing for group-wise comparisons
-hist(mtcars$gear,
-     col  = "steelblue",
-     main = "Histogram of Number of Gears",
-     xlab = "Number of Gears",
-     ylab = "Number of Cars")
+boxplot(
+  mpg ~ am,
+  data = cars,
+  col = c("lightblue", "lightyellow"),
+  main = "MPG by Transmission",
+  xlab = "Transmission",
+  ylab = "Miles per gallon"
+)
 
+mpg_by_transmission <- aggregate(
+  mpg ~ am,
+  data = cars,
+  FUN = function(x) {
+    c(n = length(x), mean = mean(x), median = median(x), sd = sd(x))
+  }
+)
+print(mpg_by_transmission)
 
-# ==========================================================
-# 9. Scatter Plot: MPG vs Weight
-# ==========================================================
+# Interpret carefully:
+# Manual cars have higher average MPG in this sample, but transmission is
+# associated with other design characteristics. This is not a causal estimate.
 
-# Scatter plots are used to study relationships between two variables.
-# Each point represents one car.
-#
-# Here:
-# - X-axis: Fuel efficiency (mpg)
-# - Y-axis: Car weight (1000 lbs)
-plot(mtcars$mpg, mtcars$wt,
-     col  = "steelblue",
-     main = "Scatter Plot of MPG vs Weight",
-     xlab = "Miles Per Gallon (MPG)",
-     ylab = "Car Weight (1000 lbs)",
-     pch  = 19)
+# ----------------------------------------------------------
+# 7. Explore relationships between numeric variables
+# ----------------------------------------------------------
 
-# Interpretation:
-# A downward trend suggests a NEGATIVE relationship:
-# As car weight increases, fuel efficiency decreases.
-# This insight is important for predictive modeling.
+plot(
+  cars$wt, cars$mpg,
+  pch = 19,
+  col = "steelblue",
+  main = "MPG vs Weight",
+  xlab = "Weight (1,000 lbs)",
+  ylab = "Miles per gallon"
+)
+abline(lm(mpg ~ wt, data = cars), col = "darkred", lwd = 2)
 
+plot(
+  cars$hp, cars$mpg,
+  pch = 19,
+  col = "coral",
+  main = "MPG vs Horsepower",
+  xlab = "Gross horsepower",
+  ylab = "Miles per gallon"
+)
+abline(lm(mpg ~ hp, data = cars), col = "darkred", lwd = 2)
 
-# ==========================================================
-# 10. Scatter Plot: MPG vs Gear
-# ==========================================================
+# Correlation describes linear association, not causation or nonlinear shape.
+correlation_matrix <- cor(cars[numeric_variables])
+print(round(correlation_matrix, 2))
 
-# This plot examines whether transmission design
-# (number of gears) is associated with fuel efficiency.
-#
-# Since 'gear' is discrete, points align vertically.
-plot(mtcars$gear, mtcars$mpg,
-     col  = "steelblue",
-     main = "Scatter Plot of MPG vs Gear",
-     xlab = "Number of Gears",
-     ylab = "Miles Per Gallon (MPG)",
-     pch  = 19)
+stopifnot(
+  isTRUE(all.equal(round(cor(cars$mpg, cars$wt), 2), -0.87)),
+  isTRUE(all.equal(round(cor(cars$mpg, cars$hp), 2), -0.78))
+)
 
+# ----------------------------------------------------------
+# 8. Filter rows and aggregate groups
+# ----------------------------------------------------------
 
-# ==========================================================
-# 11. Data Subsetting: High-Efficiency Cars
-# ==========================================================
+# Define conditions before interpreting the resulting subset.
+efficient <- cars[
+  cars$mpg > 20,
+  c("mpg", "cyl", "hp", "wt")
+]
+print(efficient)
+cat("\nCars with MPG greater than 20:", nrow(efficient), "\n")
 
-# Logical indexing is used to filter rows.
-#
-# Condition:
-# - Select only cars with mpg > 20
-# - Retain only relevant variables (gear and mpg)
-#
-# This reduces noise and focuses analysis.
-mt1 <- mtcars[mtcars$mpg > 20, c("gear", "mpg")]
+# aggregate() can summarize one numeric outcome within categorical groups.
+mean_mpg_by_cyl <- aggregate(mpg ~ cyl, data = cars, FUN = mean)
+mean_mpg_by_cyl$mpg <- round(mean_mpg_by_cyl$mpg, 2)
+print(mean_mpg_by_cyl)
 
-# View the filtered dataset
-View(mt1)
+# ----------------------------------------------------------
+# 9. Guided mini-lab checks
+# ----------------------------------------------------------
 
+# Example 4: count high-horsepower cars and report their mean MPG.
+high_power <- cars[cars$hp > 200, c("mpg", "hp", "wt", "cyl")]
+cat("\nCars with horsepower above 200:", nrow(high_power), "\n")
+if (nrow(high_power) > 0) {
+  cat("Their mean MPG:", round(mean(high_power$mpg), 2), "\n")
+} else {
+  warning("No cars meet the horsepower threshold.")
+}
 
-# ==========================================================
-# 12. Aggregation: Mean MPG by Gear
-# ==========================================================
+# Compare medians as a useful follow-up to the mean comparison.
+median_mpg_by_transmission <- aggregate(
+  mpg ~ am, data = cars, FUN = median
+)
+print(median_mpg_by_transmission)
 
-# aggregate() performs group-wise calculations.
-#
-# Syntax explanation:
-# . ~ gear   → Apply function to all variables, grouped by gear
-# mean      → Compute average mpg per gear category
-#
-# This helps compare performance across groups.
-mt2 <- aggregate(. ~ gear,
-                 mtcars[mtcars$mpg > 20, c("gear", "mpg")],
-                 mean)
+# ----------------------------------------------------------
+# 10. Practice tasks
+# ----------------------------------------------------------
 
-# View aggregated results
-View(mt2)
+# 1. Draw hist(cars$wt). Is the distribution skewed?
+# 2. Draw boxplot(hp ~ cyl, data = cars). Which group varies most?
+# 3. Compute cor(cars$hp, cars$wt) and plot(cars$wt, cars$hp).
+# 4. Change the horsepower threshold and explain how the subset changes.
+# 5. Write one interpretation with: pattern, evidence, limitation,
+#    and next question.
 
-
-# ==========================================================
-# 13. Post-Aggregation Filtering
-# ==========================================================
-
-# Further refine results by selecting only:
-# - Gear groups with average MPG greater than 25
-#
-# This identifies the MOST fuel-efficient configurations.
-mt3 <- subset(mt2, mpg > 25)
-
-# View final refined results
-View(mt3)
-
-
-############################################################
-# END OF ENHANCED SCRIPT
-#
-# Key Takeaway:
-# This complete workflow demonstrates how raw data
-# is transformed into meaningful insights BEFORE
-# applying machine learning models.
-############################################################
+cat("\nEDA complete. Summaries and correlations were verified.\n")

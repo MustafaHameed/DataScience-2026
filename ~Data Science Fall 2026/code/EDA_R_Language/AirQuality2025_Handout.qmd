@@ -1,0 +1,426 @@
+---
+title: "Exploratory Data Analysis with airquality"
+subtitle: "Track missing measurements and interpret weather patterns"
+author: "Dr. Mustafa Hameed"
+date: today
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.82in
+    fontsize: 10.5pt
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    fig-pos: H
+    colorlinks: true
+    linkcolor: blue
+    highlight-style: github
+    header-includes: |
+      \usepackage{float}
+      \usepackage{needspace}
+      \usepackage{booktabs}
+      \usepackage{longtable}
+      \usepackage{xcolor}
+      \usepackage{fancyhdr}
+      \pagestyle{fancy}
+      \fancyhead[L]{EDA with airquality}
+      \fancyhead[R]{Dr. Mustafa Hameed}
+      \fancyfoot[C]{\thepage}
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Lesson Overview
+
+Exploratory Data Analysis (EDA) asks what a dataset contains before formal
+modeling begins. The R `airquality` dataset is useful because it includes a
+realistic data issue: some measurements are missing.
+
+## Learning Objectives
+
+By the end of this handout, you should be able to:
+
+1. Inspect the structure and units of a dataset.
+2. Count missing values without silently deleting observations.
+3. Choose suitable statistics and plots for time, weather, and pollution data.
+4. Filter rows and calculate monthly summaries.
+5. Interpret associations without claiming causation.
+
+## Main Question
+
+> **How are ozone measurements related to temperature, wind, solar radiation,
+> and month in this dataset?**
+
+---
+
+# Dataset Context
+
+`airquality` contains 153 daily observations recorded in New York from May
+through September 1973.
+
+```{r}
+#| label: setup
+data(airquality)
+aq <- airquality
+aq$month_name <- factor(
+  aq$Month,
+  levels = 5:9,
+  labels = c("May", "June", "July", "August", "September")
+)
+```
+
+| Variable | Meaning | Unit |
+|:---------|:--------|:-----|
+| `Ozone` | Mean ozone concentration | Parts per billion (ppb) |
+| `Solar.R` | Solar radiation | Langleys |
+| `Wind` | Average wind speed | Miles per hour |
+| `Temp` | Maximum daily temperature | Degrees Fahrenheit |
+| `Month` | Month number | 5--9 |
+| `Day` | Day of month | 1--31 |
+
+: Variables and units
+
+Each row is one daily observation. The data are historical, limited to one
+location and one year, so conclusions should not be generalized to all cities
+or current conditions.
+
+---
+
+# Step 1: Inspect the Data
+
+```{r}
+#| label: inspect
+dim(aq)
+head(aq, 3)
+str(aq, vec.len = 2)
+```
+
+The expected shape is **153 rows by 7 columns**, because `month_name` was added
+as a labeled factor. The original dataset has 6 variables.
+
+## Data-Quality Questions
+
+```{r}
+#| label: missing
+#| echo: true
+# The denominator for each percentage is all 153 scheduled days.
+colSums(is.na(aq))
+round(colMeans(is.na(aq)) * 100, 1)
+```
+
+Ozone is missing on 37 of 153 days (24.2%), leaving 116 measured days.
+Solar radiation is missing on 7 days (4.6%). Wind, temperature, month,
+and day are complete.
+
+Missing values are not zero. They usually mean that a measurement was not
+recorded or is not available. Base R operations such as `mean()` return `NA`
+unless missing values are handled explicitly.
+
+```r
+mean(airquality$Ozone)              # NA
+mean(airquality$Ozone, na.rm = TRUE) # Available-case mean
+```
+
+> **Do not automatically replace or delete missing values.** First ask why
+> values are missing, report how many are missing, and choose a method based on
+> the analysis.
+
+---
+
+# Step 2: Summarize and Compare
+
+```{r}
+#| label: summary
+summary(aq[c("Ozone", "Solar.R", "Wind", "Temp")])
+```
+
+The summary reports missing values and the available minimum, quartiles,
+median, mean, and maximum.
+
+## Why Both Mean and Median Matter
+
+```{r}
+#| label: ozone-center
+round(c(
+  mean = mean(aq$Ozone, na.rm = TRUE),
+  median = median(aq$Ozone, na.rm = TRUE),
+  sd = sd(aq$Ozone, na.rm = TRUE)
+), 2)
+```
+
+Across the 116 measured days, mean ozone is 42.13 ppb and the median is
+31.50 ppb. The standard deviation is 32.99 ppb. Read the histogram alongside
+the table. A long upper tail helps explain why the mean exceeds the median.
+
+---
+
+\Needspace{4.4in}
+
+# Step 3: Examine Single-Variable Distributions
+
+## Compare the two distributions
+
+```{r}
+#| label: fig-weather-distributions
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Ozone is available on 116 days and temperature on all 153 days."
+previous_layout <- par(mfrow = c(1, 2), mar = c(4.3, 4.0, 2.5, 0.6),
+                       cex.main = 0.95)
+hist(
+  aq$Ozone,
+  breaks = 12,
+  col = "steelblue",
+  border = "white",
+  main = "Ozone Distribution",
+  xlab = "Ozone (ppb)",
+  ylab = "Number of days"
+)
+hist(
+  aq$Temp,
+  breaks = 10,
+  col = "orange",
+  border = "white",
+  main = "Daily Maximum Temperature",
+  xlab = "Temperature (degrees F)",
+  ylab = "Number of days"
+)
+par(previous_layout)
+```
+
+The ozone histogram has a longer upper tail than the temperature histogram. Compare this shape with the ozone mean and median above.
+
+---
+
+\Needspace{4.4in}
+
+# Step 4: Explore Relationships
+
+## Compare the temperature and wind relationships
+
+```{r}
+#| label: fig-ozone-weather
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Each plot and fitted line uses the same 116 days with observed ozone."
+previous_layout <- par(mfrow = c(1, 2), mar = c(4.3, 4.0, 2.5, 0.6),
+                       cex.main = 0.95)
+plot(
+  aq$Temp, aq$Ozone,
+  pch = 19,
+  col = "steelblue",
+  main = "Ozone vs Temperature",
+  xlab = "Max. temperature (degrees F)",
+  ylab = "Ozone (ppb)"
+)
+# Fit the same 116 days that appear in the plot.
+temp_fit <- lm(Ozone ~ Temp, data = aq)
+abline(temp_fit, col = "darkred", lwd = 2)
+plot(
+  aq$Wind, aq$Ozone,
+  pch = 19,
+  col = "darkgreen",
+  main = "Ozone vs Wind Speed",
+  xlab = "Average wind speed (mph)",
+  ylab = "Ozone (ppb)"
+)
+wind_fit <- lm(Ozone ~ Wind, data = aq)
+abline(wind_fit, col = "darkred", lwd = 2)
+par(previous_layout)
+```
+
+```{r}
+#| label: ozone-slopes
+# Select the coefficient by predictor name to leave out the intercept.
+readout <- data.frame(
+  Predictor = c("Temperature", "Wind"),
+  Days = c(nobs(temp_fit), nobs(wind_fit)),
+  Slope = c(coef(temp_fit)[["Temp"]], coef(wind_fit)[["Wind"]]),
+  Unit = c("ppb per degree F", "ppb per mph")
+)
+knitr::kable(readout, digits = 2)
+```
+
+The temperature slope is **2.43 ppb per 1°F**. Along that line, a 10°F
+difference corresponds to about 24.3 ppb higher fitted ozone. Read the scatter
+around the line to see how much ozone varies among days of similar temperature.
+
+The fitted slope is **−5.55 ppb per 1 mph**. Each of the two lines uses
+116 days, because only ozone is missing from the corresponding pair.
+Temperature and wind can vary together, so these slopes describe separate
+unadjusted relationships.
+
+## Correlation
+
+```{r}
+#| label: correlations
+weather_variables <- aq[c("Ozone", "Solar.R", "Wind", "Temp")]
+round(cor(weather_variables, use = "complete.obs"), 2)
+```
+
+`use = "complete.obs"` calculates correlations from rows with no missing
+values across these four variables. It reduces the sample, so report the
+available row count:
+
+```{r}
+#| label: complete-count
+nrow(na.omit(weather_variables))
+```
+
+The matrix uses 111 days. In that table, ozone correlates 0.70 with
+temperature, −0.61 with wind, and 0.35 with solar radiation. Read the sign
+for direction and the magnitude for the strength of the linear relationship
+in these complete rows.
+
+For pairwise questions, `use = "pairwise.complete.obs"` can retain more rows,
+but different pairs may then use different sample sizes.
+
+---
+
+# Step 5: Compare Months
+
+```{r}
+#| label: month-box
+#| fig-width: 6.2
+#| fig-height: 3.4
+#| fig-cap: "Available ozone measurements by month"
+boxplot(
+  Ozone ~ month_name,
+  data = aq,
+  col = "lightblue",
+  main = "Ozone by Month",
+  xlab = "Month",
+  ylab = "Ozone (ppb)"
+)
+```
+
+```{r}
+#| label: month-summary
+# Use each variable's available days. Count missing ozone by month.
+monthly <- do.call(rbind, lapply(split(aq, aq$month_name), function(days) {
+  data.frame(
+    days = nrow(days),
+    ozone_n = sum(!is.na(days$Ozone)),
+    ozone_mean = mean(days$Ozone, na.rm = TRUE),
+    wind_mean = mean(days$Wind),
+    temp_mean = mean(days$Temp)
+  )
+}))
+knitr::kable(monthly, digits = 2, col.names = c(
+  "Days", "Ozone n", "Mean ozone", "Mean wind", "Mean temp."
+))
+```
+
+Read the ozone mean beside its count. August has the highest observed mean
+(59.96 ppb on 26 of 31 days), close to July (59.12 ppb on 26 of 31 days).
+June's mean uses only 9 of 30 days. The wind and temperature columns use
+every day in each month. Month groups changes in weather and sampling,
+so the table describes seasonal patterns in the recorded data.
+
+---
+
+# Step 6: Filter and Aggregate
+
+## High-Ozone Days
+
+The companion script selects days with ozone greater than 50 ppb:
+
+```{r}
+#| label: high-ozone
+#| echo: true
+# Check both conditions so an NA comparison never creates a phantom row.
+high_ozone <- aq[
+  !is.na(aq$Ozone) & aq$Ozone > 50,
+  c("month_name", "Ozone")
+]
+nrow(high_ozone)
+head(high_ozone, 3)
+```
+
+```{r}
+#| label: filtered-monthly
+high_ozone_by_month <- aggregate(Ozone ~ month_name, high_ozone, mean)
+high_ozone_by_month$n <- as.integer(table(high_ozone$month_name)[
+  as.character(high_ozone_by_month$month_name)
+])
+knitr::kable(high_ozone_by_month, digits = 2,
+             col.names = c("Month", "Mean ozone (ppb)", "Days above 50"))
+```
+
+The filter keeps 34 of 116 measured days (29.3%). May's filtered mean of
+115 ppb is a single day, while July's 80.20 ppb averages 15 days. Keep the
+count beside the filtered mean when comparing months.
+
+## Post-Aggregation Filter
+
+```{r}
+#| label: filtered-months
+# Count retained months. Their means and sample sizes are in the table above.
+nrow(subset(high_ozone_by_month, Ozone > 70))
+```
+
+This keeps only monthly summaries whose mean exceeds 70 ppb among the
+preselected days. All five months pass here. For May and June, the
+decision rests on one qualifying day per month.
+
+---
+
+# Interpretation Checklist
+
+Use this evidence chain:
+
+> **Pattern** $\rightarrow$ **Evidence** $\rightarrow$ **Missing-data check**
+> $\rightarrow$ **Limitation** $\rightarrow$ **Next question**
+
+Example:
+
+> In the available records, higher temperatures often occur with higher ozone.
+> The scatter plot rises from left to right. Ozone is missing on 37 of 153 days,
+> so the relationship describes only recorded ozone values. The dataset covers
+> one place and year and includes related weather variables. A next step is to
+> inspect missingness by month and compare more complete records.
+
+---
+
+# Mini Lab
+
+1. Count the percentage of missing `Solar.R` values.
+2. Make a boxplot of `Temp` by month. Which month is warmest in this sample?
+3. Calculate the correlation between `Wind` and `Temp`. Is it positive or
+   negative?
+4. Which month has the highest mean observed ozone? Include the sample count.
+5. Compare the monthly ozone means with and without filtering to `Ozone > 50`.
+6. Write one result using **pattern, evidence, missing-data check, limitation,
+   next question**.
+
+---
+
+# R Reference
+
+Run the companion script
+[`AirQuality2025.R`](./AirQuality2025.R). Important functions include:
+
+| Task | R function |
+|:-----|:----------|
+| Count missing values | `colSums(is.na(x))` |
+| Available mean | `mean(x, na.rm = TRUE)` |
+| Complete rows | `na.omit(x)` |
+| Complete-case correlation | `cor(x, use = "complete.obs")` |
+| Filter | `x[!is.na(x$value) & x$value > 50, ]` |
+| Group summary | `aggregate(y ~ group, data = x, FUN = mean)` |
+
+**Memory aid:** **Inspect, Count Missing, Summarize, Visualize, Qualify.**
+
+---
+
+# References
+
+1. Chambers, J. M., Cleveland, W. S., Kleiner, B., & Tukey, P. A. (1983).
+   *Graphical Methods for Data Analysis*. Wadsworth.
+2. R Core Team (2024). *R: A Language and Environment for Statistical
+   Computing*. R Foundation for Statistical Computing.
+3. R documentation for `datasets::airquality`.

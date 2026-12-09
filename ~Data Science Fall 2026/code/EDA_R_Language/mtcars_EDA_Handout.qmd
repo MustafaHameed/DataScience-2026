@@ -1,0 +1,623 @@
+---
+title: "Exploratory Data Analysis with mtcars"
+subtitle: "A Question-Driven R Handout: Simple to Intermediate"
+author: "Dr. Mustafa Hameed"
+date: today
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.82in
+    fontsize: 10.5pt
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    fig-pos: H
+    colorlinks: true
+    linkcolor: blue
+    highlight-style: github
+    header-includes: |
+      \usepackage{float}
+      \usepackage{needspace}
+      \usepackage{booktabs}
+      \usepackage{longtable}
+      \usepackage{xcolor}
+      \usepackage{fancyhdr}
+      \pagestyle{fancy}
+      \fancyhead[L]{Exploratory Data Analysis with mtcars}
+      \fancyhead[R]{Dr. Mustafa Hameed}
+      \fancyfoot[C]{\thepage}
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Lesson Overview
+
+Exploratory Data Analysis (EDA) is the systematic process of getting to know a
+dataset before modeling it. EDA combines questions, summaries, visualizations,
+and checks for data problems.
+
+Good EDA does not stop at producing plots. It produces a short, evidence-based
+description of:
+
+- what each row and column represents;
+- whether values and data types are sensible;
+- how important variables are distributed;
+- how variables are related;
+- which observations or patterns need further investigation.
+
+## Learning Objectives
+
+By the end of this handout, you should be able to:
+
+1. Frame an EDA as a set of answerable questions.
+2. Inspect dimensions, types, missing values, and duplicates.
+3. Choose basic statistics and plots for the type of variable.
+4. Compare numeric outcomes across categories.
+5. Calculate and interpret correlation without claiming causation.
+6. Summarize findings and state the limitations of a dataset.
+
+## First Think
+
+Before reading further, predict:
+
+1. Are heavier cars likely to have higher or lower fuel economy?
+2. Is `cyl` a numeric measurement or a category that is stored as a number?
+3. Why might a comparison of manual and automatic cars be misleading?
+
+---
+
+# The mtcars Dataset
+
+`mtcars` is built into R. It contains **32 automobiles** from the 1973--74 model
+years and **11 variables** describing fuel consumption and vehicle design.
+It is useful for learning, but it is a small, historical convenience sample—not
+a representation of all modern cars.
+
+```{r}
+#| label: setup
+# mtcars is already included in base R.
+data(mtcars)
+```
+
+## Data Dictionary
+
+| Variable | Meaning | Unit / Coding | EDA Type |
+|:---------|:--------|:--------------|:---------|
+| `mpg` | Fuel economy | Miles per gallon | Numeric |
+| `cyl` | Engine cylinders | 4, 6, or 8 | Categorical |
+| `disp` | Engine displacement | Cubic inches | Numeric |
+| `hp` | Gross horsepower | Horsepower | Numeric |
+| `drat` | Rear axle ratio | Ratio | Numeric |
+| `wt` | Weight | 1,000 pounds | Numeric |
+| `qsec` | Quarter-mile time | Seconds | Numeric |
+| `vs` | Engine shape | 0 = V-shaped, 1 = straight | Binary |
+| `am` | Transmission | 0 = automatic, 1 = manual | Binary |
+| `gear` | Number of forward gears | 3, 4, or 5 | Categorical |
+| `carb` | Number of carburetors | 1, 2, 3, 4, 6, or 8 | Categorical |
+
+: Variables in the teaching dataset
+
+## An Important Type Distinction
+
+A categorical variable can be stored using numbers. The values `3`, `4`, and
+`5` in `gear` label categories; calculating their mean is usually less useful
+than counting each category.
+
+```{r}
+#| label: prepare-categories
+cars <- mtcars
+cars$cyl <- factor(cars$cyl)
+cars$am <- factor(cars$am, levels = c(0, 1),
+                  labels = c("Automatic", "Manual"))
+cars$vs <- factor(cars$vs, levels = c(0, 1),
+                  labels = c("V-shaped", "Straight"))
+cars$gear <- factor(cars$gear)
+cars$carb <- factor(cars$carb)
+```
+
+**Principle:** keep the original values for reference, then create a working
+copy with categorical variables correctly represented as factors.
+
+---
+
+# A Repeatable EDA Workflow
+
+Use the following cycle:
+
+1. **Question** — What do you want to learn?
+2. **Inspect** — What does the table contain?
+3. **Summarize** — Which numbers describe the pattern?
+4. **Visualize** — Which plot makes the pattern visible?
+5. **Interpret** — What can you claim from the evidence?
+6. **Check limits** — What else could explain the pattern?
+
+For this lesson, the main question is:
+
+> **Which vehicle characteristics are associated with fuel economy, and how
+> confident should we be in those patterns?**
+
+---
+
+# Step 1: Inspect the Data
+
+## Shape and Preview
+
+```{r}
+#| label: inspect
+dim(cars)
+head(cars[c("mpg", "cyl", "hp", "wt", "am")], 3)
+```
+
+Expected shape: **32 rows by 11 columns**. Each row is one car, but the row name
+is the model name rather than a normal column. This matters if the data are
+exported or joined later.
+
+## Structure
+
+```{r}
+#| label: structure
+str(cars, vec.len = 2)
+```
+
+After conversion, numeric design measurements remain numeric, while variables
+such as `cyl`, `am`, and `gear` are factors.
+
+## Data-Quality Checks
+
+```{r}
+#| label: quality
+colSums(is.na(cars))
+sum(duplicated(cars))
+```
+
+The checks show no missing values and no fully duplicated rows. A real project
+should also check:
+
+- values outside plausible ranges;
+- inconsistent units or spelling;
+- duplicate identifiers;
+- impossible category combinations;
+- values represented by symbols such as `"NA"`, `-999`, or blank strings.
+
+**EDA habit:** do not assume that "no missing values" means "no data-quality
+problems."
+
+---
+
+# Step 2: Summarize Numeric Variables
+
+```{r}
+#| label: numeric-summary
+summary(cars[c("mpg", "hp", "wt", "disp", "qsec")])
+```
+
+## How to Read `summary()`
+
+| Output | Meaning |
+|:-------|:--------|
+| Minimum | Smallest observed value |
+| 1st quartile | 25% of values are at or below this value |
+| Median | Middle value after sorting |
+| Mean | Arithmetic average |
+| 3rd quartile | 75% of values are at or below this value |
+| Maximum | Largest observed value |
+
+The mean and median answer different questions. A difference between them can
+suggest skewness or influential high values; investigate the distribution
+rather than choosing one blindly.
+
+## Focused Summary of MPG
+
+```{r}
+#| label: mpg-summary
+mpg_summary <- c(
+  minimum = min(cars$mpg),
+  q1 = unname(quantile(cars$mpg, 0.25)),
+  median = median(cars$mpg),
+  mean = mean(cars$mpg),
+  q3 = unname(quantile(cars$mpg, 0.75)),
+  maximum = max(cars$mpg),
+  standard_deviation = sd(cars$mpg)
+)
+round(mpg_summary, 2)
+```
+
+Expected findings: MPG ranges from **10.4 to 33.9**, has a mean near **20.09**,
+a median of **19.2**, and a standard deviation near **6.03**.
+
+---
+
+# Step 3: Summarize Categorical Variables
+
+```{r}
+#| label: category-counts
+lapply(cars[c("cyl", "am", "gear")], table)
+```
+
+## Relative Frequencies
+
+```{r}
+#| label: category-proportions
+#| echo: true
+# Divide each group count by 32, then multiply by 100.
+round(prop.table(table(cars$cyl)) * 100, 1)
+round(prop.table(table(cars$am)) * 100, 1)
+```
+
+Interpretation:
+
+- 4-cylinder: 11 cars; 6-cylinder: 7; 8-cylinder: 14.
+- Automatic: 19 cars; manual: 13.
+
+Counts explain sample size. Proportions make categories easier to compare.
+Always report the underlying count as well, because small groups can create
+unstable-looking percentages.
+
+---
+
+# Step 4: Examine Distributions
+
+## Histogram: A Numeric Variable
+
+A histogram shows how observations are distributed across intervals.
+
+```{r}
+#| label: hist-mpg
+#| fig-width: 6.2
+#| fig-height: 3.5
+#| fig-cap: "Distribution of fuel economy"
+hist(
+  cars$mpg,
+  breaks = 8,
+  col = "steelblue",
+  border = "white",
+  main = "Distribution of MPG",
+  xlab = "Miles per gallon",
+  ylab = "Number of cars"
+)
+abline(v = mean(cars$mpg), col = "darkred", lwd = 2, lty = 2)
+legend("topright", "Mean", col = "darkred", lty = 2, lwd = 2, bty = "n")
+```
+
+**Reading the plot:** most cars are clustered near 15--22 MPG, with a few
+observations above 30 MPG. The right tail suggests positive skew, though the
+sample is small.
+
+## Boxplot: Distribution and Unusual Values
+
+```{r}
+#| label: box-mpg
+#| fig-width: 5.8
+#| fig-height: 3.3
+#| fig-cap: "Fuel economy distribution and Tukey outlier markers"
+boxplot(
+  cars$mpg,
+  horizontal = TRUE,
+  col = "lightblue",
+  main = "Boxplot of MPG",
+  xlab = "Miles per gallon"
+)
+```
+
+The box spans the middle 50% of the data. A marked point is a candidate
+outlier, not automatically an error. For a real dataset, trace unusual values
+to the source before deleting or transforming them.
+
+## Bar Chart: A Categorical Variable
+
+```{r}
+#| label: bar-cyl
+#| fig-width: 5.8
+#| fig-height: 3.3
+#| fig-cap: "Number of cars in each cylinder category"
+barplot(
+  table(cars$cyl),
+  col = c("lightgreen", "gold", "salmon"),
+  main = "Cars by Number of Cylinders",
+  xlab = "Cylinders",
+  ylab = "Count"
+)
+```
+
+Use a bar chart for category counts, not a histogram of category codes.
+
+---
+
+# Step 5: Compare a Numeric Outcome Across Groups
+
+## MPG by Number of Cylinders
+
+```{r}
+#| label: box-mpg-cyl
+#| fig-width: 6.2
+#| fig-height: 3.6
+#| fig-cap: "Fuel economy by cylinder category"
+boxplot(
+  mpg ~ cyl,
+  data = cars,
+  col = c("lightgreen", "gold", "salmon"),
+  main = "MPG by Cylinder Count",
+  xlab = "Cylinders",
+  ylab = "Miles per gallon"
+)
+```
+
+```{r}
+#| label: aggregate-cyl
+#| echo: true
+# Read "MPG by cylinder group". Report group size beside the mean.
+aggregate(mpg ~ cyl, data = cars, FUN = function(x) {
+  c(n = length(x), mean = mean(x), median = median(x), sd = sd(x))
+})
+```
+
+Read the group size beside each mean. The 11 four-cylinder cars average
+26.66 MPG, the seven six-cylinder cars average 19.74 MPG, and the 14
+eight-cylinder cars average 15.10 MPG. The groups also differ in vehicle
+design, so the 11.56 MPG gap between the two extreme groups describes these
+cars as observed.
+
+## MPG by Transmission
+
+```{r}
+#| label: box-mpg-am
+#| fig-width: 6.2
+#| fig-height: 3.6
+#| fig-cap: "Fuel economy by transmission category"
+boxplot(
+  mpg ~ am,
+  data = cars,
+  col = c("lightblue", "lightyellow"),
+  main = "MPG by Transmission",
+  xlab = "Transmission",
+  ylab = "Miles per gallon"
+)
+```
+
+```{r}
+#| label: aggregate-am
+#| echo: true
+# Summarize MPG within each transmission category.
+aggregate(mpg ~ am, data = cars, FUN = function(x) {
+  c(n = length(x), mean = mean(x), median = median(x), sd = sd(x))
+})
+```
+
+The 13 manual cars average 24.39 MPG and weigh 2,411 lb on average. The
+19 automatic cars average 17.15 MPG and weigh about 3,769 lb. Read the MPG
+gap alongside the weight gap. The transmission comparison mixes both
+differences.
+
+---
+
+\Needspace{4.4in}
+
+# Step 6: Examine Relationships Between Numeric Variables
+
+## Compare MPG with weight and horsepower
+
+```{r}
+#| label: fig-mpg-relationships
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Each point represents one car. Each line summarizes its own two-variable relationship."
+previous_layout <- par(mfrow = c(1, 2), mar = c(4.3, 4.0, 2.5, 0.6),
+                       cex.main = 0.95)
+plot(
+  cars$wt, cars$mpg,
+  pch = 19,
+  col = "steelblue",
+  main = "MPG vs Weight",
+  xlab = "Weight (1,000 lbs)",
+  ylab = "Miles per gallon"
+)
+# wt is in units of 1,000 lb, so the slope is MPG per 1,000 lb.
+weight_fit <- lm(mpg ~ wt, data = cars)
+abline(weight_fit, col = "darkred", lwd = 2)
+plot(
+  cars$hp, cars$mpg,
+  pch = 19,
+  col = "coral",
+  main = "MPG vs Horsepower",
+  xlab = "Gross horsepower",
+  ylab = "Miles per gallon"
+)
+power_fit <- lm(mpg ~ hp, data = cars)
+abline(power_fit, col = "darkred", lwd = 2)
+par(previous_layout)
+```
+
+
+More powerful cars tend to have lower MPG in this dataset. Horsepower and
+weight are also related, so their individual roles cannot be separated by
+these simple plots alone.
+
+---
+
+## Read the fitted slopes in their units
+
+```{r}
+#| label: slopes
+# The first coefficient is the intercept. Select the predictor by name.
+round(c(
+  mpg_per_1000_lb = unname(coef(weight_fit)["wt"]),
+  mpg_per_50_hp = 50 * unname(coef(power_fit)["hp"])
+), 2)
+```
+
+A vehicle 1,000 lb heavier has about **5.34 fewer fitted MPG** on the weight
+line. A difference of 50 horsepower corresponds to about **3.41 fewer fitted
+MPG** on the separate horsepower line. Each fit describes one predictor at
+a time. The scatter around each line helps show how much MPG varies among
+cars of similar weight or power.
+
+# Step 7: Correlation
+
+The Pearson correlation coefficient $r$ measures the strength and direction of
+a **linear association** between two numeric variables:
+
+- $r=1$: perfect positive linear relationship;
+- $r=0$: no linear relationship;
+- $r=-1$: perfect negative linear relationship.
+
+```{r}
+#| label: correlation
+cor_vars <- cars[c("mpg", "hp", "wt", "disp", "drat", "qsec")]
+round(cor(cor_vars), 2)
+```
+
+Important pairs:
+
+| Relationship | Approximate $r$ | Interpretation |
+|:-------------|----------------:|:---------------|
+| `mpg` and `wt` | -0.87 | Strong negative linear association |
+| `mpg` and `hp` | -0.78 | Strong negative linear association |
+| `mpg` and `disp` | -0.85 | Strong negative linear association |
+| `wt` and `disp` | 0.89 | Strong positive linear association |
+
+## Correlation Is Not the Full Story
+
+Correlation:
+
+- can be distorted by a small number of unusual observations;
+- does not detect every nonlinear pattern;
+- does not imply causation;
+- does not control for other variables.
+
+A correlation should be interpreted together with a scatter plot and the data
+context.
+
+---
+
+# Step 8: Filter and Aggregate
+
+## Filter Rows
+
+```{r}
+#| label: filter
+efficient <- cars[cars$mpg > 20, c("mpg", "cyl", "hp", "wt")]
+head(efficient, 5)
+```
+
+```{r}
+#| label: count-efficient
+nrow(efficient)
+```
+
+The logical expression `cars$mpg > 20` selects only rows meeting the condition.
+Check the unit and define a threshold before filtering it; a threshold chosen
+after seeing results can produce misleading conclusions.
+
+## Aggregate by a Category
+
+```{r}
+#| label: aggregate-example
+mpg_by_cyl <- aggregate(mpg ~ cyl, data = cars, FUN = mean)
+mpg_by_cyl$mpg <- round(mpg_by_cyl$mpg, 2)
+mpg_by_cyl
+```
+
+## Compare the same outcome before and after filtering
+
+```{r}
+#| label: compare-filter
+# A strict >20 condition excludes cars recorded at exactly 20 MPG.
+rbind(all_cars = c(n = nrow(cars), mean_mpg = mean(cars$mpg)),
+      above_20 = c(n = nrow(efficient), mean_mpg = mean(efficient$mpg))) |>
+  round(2)
+```
+
+The mean rises from 20.09 MPG across 32 cars to 25.48 MPG across the 14 selected cars. The same MPG measurement is
+used to select the cars and calculate their mean, so the increase is a
+consequence of the selection rule.
+
+# Reading an EDA Result
+
+Use an evidence chain:
+
+> **Pattern** $\rightarrow$ **Evidence** $\rightarrow$ **Limitation**
+> $\rightarrow$ **Next question**
+
+Example:
+
+> In these 32 cars, MPG decreases as weight increases. The scatter plot shows a
+> strong downward trend, and $r \approx -0.87$. The dataset is small, old, and
+> weight is related to other design features, so this does not isolate a causal
+> effect. A next step is a model that controls for horsepower, cylinders, and
+> displacement, using a more representative dataset.
+
+## Common Interpretation Mistakes
+
+| Mistake | Better Interpretation |
+|:--------|:----------------------|
+| "Manual transmissions improve MPG." | "Manual cars had higher MPG in this sample." |
+| "A lower mean proves an effect." | "The groups differ descriptively; test and context are needed." |
+| "Outliers should be removed." | "Investigate whether an outlier is an error or a real extreme." |
+| "Correlation is causation." | "Correlation identifies a relationship for further study." |
+| "A numeric code is always continuous." | "Check whether it labels a category." |
+
+---
+
+# Mini Lab
+
+1. Create a histogram of `wt`. Describe its shape and range.
+2. Create a boxplot of `hp` by `cyl`. Which group varies the most?
+3. Calculate the correlation between `hp` and `wt`, and add a scatter plot.
+4. How many cars have `hp > 200`? What is their mean MPG? Show the code and
+   verify that the subset is not empty.
+5. Compare median MPG for automatic and manual cars. Is the median difference
+   in the same direction as the mean difference?
+6. Choose one plot and write a four-sentence interpretation using:
+   **pattern, evidence, limitation, next question**.
+
+---
+
+# R Cheat Sheet
+
+| Task | Base R |
+|:-----|:-------|
+| Shape | `dim(x)` |
+| Preview | `head(x)`, `tail(x)` |
+| Types | `str(x)` |
+| Missing values | `colSums(is.na(x))` |
+| Numeric summary | `summary(x)`, `mean(x)`, `sd(x)` |
+| Frequency | `table(x)`, `prop.table(table(x))` |
+| Histogram | `hist(x)` |
+| Boxplot | `boxplot(y ~ group, data = x)` |
+| Scatter plot | `plot(x, y)` |
+| Correlation | `cor(x, y)` |
+| Filter | `x[x$variable > value, ]` |
+| Aggregate | `aggregate(y ~ group, data = x, FUN = mean)` |
+
+---
+
+# Takeaway
+
+A strong EDA tells a reproducible story:
+
+1. define the analysis question;
+2. verify the data structure and quality;
+3. select a plot and summary appropriate to the variable type;
+4. report the observed pattern with sample size;
+5. separate association from causation;
+6. record uncertainty, limitations, and the next question.
+
+Run the companion script
+[`MTcars2025.R`](./MTcars2025.R), whose comments and calculations follow this
+handout.
+
+**Memory aid:** **Question, Inspect, Summarize, Visualize, Interpret.**
+
+---
+
+# References
+
+1. Henderson, H. V., & Velleman, P. F. (1981). Building multiple regression
+   models interactively. *Biometrics, 37*, 391--411.
+2. R Core Team (2024). *R: A Language and Environment for Statistical
+   Computing*. R Foundation for Statistical Computing.
+3. Tukey, J. W. (1977). *Exploratory Data Analysis*. Addison-Wesley.

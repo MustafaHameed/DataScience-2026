@@ -1,0 +1,325 @@
+---
+title: "Association Rule Mining"
+subtitle: "A short, visual guide to market-basket patterns"
+author: "Dr. Mustafa Hameed"
+date: ""
+format:
+  pdf:
+    papersize: letter
+    geometry: margin=0.72in
+    fontsize: 10pt
+    colorlinks: true
+    toc: false
+    header-includes: |
+      \usepackage{xcolor}
+      \usepackage{array}
+      \definecolor{ink}{HTML}{174F57}
+      \definecolor{soft}{HTML}{EAF3F4}
+      \usepackage{sectsty}
+      \allsectionsfont{\color{ink}}
+      \newcommand{\prompt}[1]{\textbf{\color{ink}Think before reading:} #1}
+      \newcommand{\checkpoint}[1]{\begin{center}\fcolorbox{ink}{soft}{\parbox{0.91\linewidth}{\textbf{Checkpoint:} #1}}\end{center}}
+---
+
+# 1. Start with one question
+
+Association rule mining looks for a useful **if--then pattern** in transactions:
+
+$$
+\{\text{mouse}\}\rightarrow\{\text{mousepad}\}
+$$
+
+Read this as: **“When a basket contains a mouse, how often does it also contain a mousepad?”**
+It does **not** claim that buying a mouse causes someone to buy a mousepad.
+
+## Your route through the lesson
+
+**Count** $\rightarrow$ **calculate** $\rightarrow$ **compare** $\rightarrow$
+**filter** $\rightarrow$ **check**
+
+## Learning targets
+
+By the end, you can:
+
+- identify a rule's antecedent and consequent;
+- calculate support, confidence and lift from transaction counts;
+- use support and confidence cutoffs; and
+- reproduce and check a hand calculation in R.
+
+## One dataset for the whole lesson
+
+A **transaction** is one basket. Repeated copies of an item in the same basket count only once.
+Use these ten transactions throughout the handout and R script.
+
+| ID | Items | ID | Items |
+|:--|:--|:--|:--|
+| T1 | laptop, mouse, keyboard | T6 | mouse, mousepad |
+| T2 | laptop, mouse | T7 | laptop, mouse, keyboard, webcam |
+| T3 | laptop, keyboard, USB hub | T8 | keyboard, headset |
+| T4 | mouse, keyboard, mousepad | T9 | laptop, mouse, keyboard, mousepad |
+| T5 | laptop, mouse, keyboard, USB hub | T10 | laptop, keyboard |
+
+\prompt{Which baskets contain a mouse? Which of those also contain a mousepad? Circle them before turning the page.}
+
+\newpage
+
+# 2. Count first; divide second
+
+For mouse $\rightarrow$ mousepad, the **antecedent** (left side) is mouse and the
+**consequent** (right side) is mousepad. Keep four counts separate:
+
+| Symbol | Meaning | Baskets | Count |
+|:--:|:--|:--|--:|
+| $N$ | all baskets | T1--T10 | 10 |
+| $n_A$ | contains mouse | T1, T2, T4, T5, T6, T7, T9 | 7 |
+| $n_B$ | contains mousepad | T4, T6, T9 | 3 |
+| $n_{AB}$ | contains both | T4, T6, T9 | 3 |
+
+## Support: How common is the complete pattern?
+
+$$
+\mathrm{support}(A\rightarrow B)
+=\frac{\text{baskets with both}}{\text{all baskets}}
+=\frac{n_{AB}}{N}
+=\frac{3}{10}=30\%.
+$$
+
+Support uses **all ten baskets**. It answers, “How often does the whole rule occur?”
+
+## Confidence: How common is the right side after the left side occurs?
+
+$$
+\mathrm{confidence}(A\rightarrow B)
+=\frac{\text{baskets with both}}{\text{baskets with the left side}}
+=\frac{n_{AB}}{n_A}
+=\frac{3}{7}\approx43\%.
+$$
+
+Confidence uses only the **seven mouse baskets**. It answers, “Among mouse buyers,
+what share also bought a mousepad?”
+
+\checkpoint{Support = $3/10$; confidence = $3/7$. The denominators are different on purpose.}
+
+## Try it: reverse the arrow
+
+For mousepad $\rightarrow$ mouse:
+
+1. Which count changes from 7 to 3?
+2. What is the new confidence?
+3. Why is support unchanged?
+
+Write the fractions before calculating percentages. Answers are on page 6.
+
+\newpage
+
+# 3. Ask: Is the rate better than usual?
+
+## Baseline and lift
+
+The mousepad is already present in 3 of 10 baskets. That is the **baseline** rate:
+
+$$
+\mathrm{baseline}(B)=\frac{n_B}{N}=\frac{3}{10}=30\%.
+$$
+
+**Lift** compares the confidence with this baseline:
+
+$$
+\mathrm{lift}(A\rightarrow B)
+=\frac{\mathrm{confidence}}{\mathrm{baseline}}
+=\frac{3/7}{3/10}
+=\frac{10}{7}\approx1.43.
+$$
+
+The mousepad rate is about 43% among mouse baskets versus 30% overall. It is therefore
+about **1.43 times the usual rate** in this small sample.
+
+| Lift | Interpretation |
+|:--:|:--|
+| $>1$ | Right side occurs more often with the left side than usual. |
+| $=1$ | The rates match. The rule adds no separation. |
+| $<1$ | Right side occurs less often with the left side than usual. |
+
+## Important: confidence alone can mislead
+
+For laptop and mouse $\rightarrow$ keyboard, count:
+
+| What to count | Matching baskets | Count |
+|:--|:--|--:|
+| Left: laptop and mouse | T1, T2, T5, T7, T9 | 5 |
+| Right: keyboard | T1, T3, T4, T5, T7, T8, T9, T10 | 8 |
+| Both sides | T1, T5, T7, T9 | 4 |
+
+$$
+\mathrm{confidence}=\frac45=80\%,\qquad
+\mathrm{baseline}=\frac8{10}=80\%,\qquad
+\mathrm{lift}=1.
+$$
+
+This rule is confident, but it does not improve on the general keyboard rate. High
+confidence is not automatically useful.
+
+\checkpoint{Useful interpretation has two comparisons: “How often?” (support) and “Better than usual?” (lift).}
+
+\newpage
+
+# 4. See how Apriori avoids unnecessary work
+
+Apriori searches from small itemsets to larger itemsets. An itemset is a collection of
+items that must all occur in one basket.
+
+## The pruning idea
+
+Suppose minimum support is 20%. An itemset must occur in at least
+
+$$
+20\%\times10=2\text{ baskets}.
+$$
+
+If webcam occurs only once, **no larger itemset containing webcam can occur twice**.
+Adding requirements cannot increase a count. Apriori safely prunes that branch.
+
+## Four-step search
+
+1. **Count one-item sets.** Remove webcam and headset because each occurs once.
+2. **Join frequent one-item sets.** Test pairs such as \{laptop, mouse\}.
+3. **Prune and test larger sets.** The three-item set
+   \{laptop, mouse, keyboard\} occurs in four baskets.
+4. **Split a frequent itemset into rules.** The itemset supports
+
+$$
+\{\text{laptop, mouse}\}\rightarrow\{\text{keyboard}\},
+\quad \text{confidence}=4/5=80\%.
+$$
+
+At 50% minimum confidence, this rule survives. The support is $4/10=40\%$.
+
+## Predict the threshold result
+
+Mouse $\rightarrow$ mousepad has support 30% and confidence about 43%.
+
+| Minimum support | Minimum confidence | Does the rule survive? |
+|--:|--:|:--|
+| 20% | 50% | \rule{0.8in}{0.4pt} |
+| 20% | 40% | \rule{0.8in}{0.4pt} |
+| 40% | 40% | \rule{0.8in}{0.4pt} |
+
+State which threshold rejects the rule in each case. Answers are on page 6.
+
+## Practice: keyboard $\rightarrow$ laptop
+
+The keyboard count is 8 and the shared count is 6. Find:
+
+1. support;
+2. confidence;
+3. the laptop baseline; and
+4. lift.
+
+\newpage
+
+# 5. Reproduce the paper work in R
+
+The companion script uses the same ten baskets, the same four counts and the same
+metric definitions. From this folder, run:
+
+Install the mining package once if necessary:
+
+~~~r
+install.packages("arules")
+~~~
+
+Then run:
+
+~~~r
+source("ARM_Lecture_Handout.R")
+
+calculate_rule(baskets,
+               lhs = "mouse",
+               rhs = "mousepad")
+
+calculate_rule(baskets,
+               lhs = c("laptop", "mouse"),
+               rhs = "keyboard")
+~~~
+
+## Read the mined rule
+
+The rule \{laptop, mouse\} $\rightarrow$ \{keyboard\} should report:
+
+| R output | Meaning | Hand count |
+|:--|:--|--:|
+| count | baskets with both sides | 4 |
+| support | count / all baskets | 0.40 |
+| confidence | count / left-side baskets | 0.80 |
+| coverage | left-side baskets / all baskets | 0.50 |
+| lift | confidence / right-side baseline | 1.00 |
+
+## One controlled experiment
+
+The script changes only one setting at a time:
+
+1. Lower confidence from 50% to 40% while support stays at 20%.
+2. Lower support from 20% to 10% while confidence stays at 50%.
+
+\prompt{Predict each change before running the code. Will the number of rules go down, stay the same or go up? Why?}
+
+The code then checks whether mouse $\rightarrow$ mousepad appears at each confidence
+cutoff and prints the number of rules returned at each support cutoff. Inspect the
+evidence, not only the headline count: a rule based on one basket has very little data.
+
+\newpage
+
+# 6. Check, connect and remember
+
+## Reverse-arrow check
+
+Mousepad $\rightarrow$ mouse has $n_A=3$, $n_{AB}=3$ and confidence $3/3=100\%$.
+Its support is still $3/10=30\%$ because it still describes the same shared baskets.
+Its 100% confidence is based on only three mousepad baskets.
+
+## Threshold check
+
+The 43% confidence survives at 40% minimum confidence, but fails at 50% minimum
+confidence. At 40% minimum support, it fails because its support is only 30%.
+
+## Practice check
+
+Keyboard $\rightarrow$ laptop has:
+
+$$
+\mathrm{support}=\frac6{10}=60\%,\qquad
+\mathrm{confidence}=\frac68=75\%,\qquad
+\mathrm{baseline}=\frac7{10}=70\%,
+$$
+
+$$
+\mathrm{lift}=\frac{6/8}{7/10}=\frac{15}{14}\approx1.07.
+$$
+
+## Formula card
+
+For $A\rightarrow B$, let $n_A$ count baskets containing every item in $A$, let $n_B$
+count baskets containing every item in $B$, and let $n_{AB}$ count baskets containing
+both sides.
+
+| Measure | Formula | Question answered |
+|:--|:--:|:--|
+| Support | $n_{AB}/N$ | How common is the complete pattern? |
+| Confidence | $n_{AB}/n_A$ | How often does $B$ appear after $A$? |
+| Baseline | $n_B/N$ | How common is $B$ overall? |
+| Coverage | $n_A/N$ | How common is the left side? |
+| Lift | confidence / baseline | Is $B$ more or less common with $A$? |
+
+## Final self-test
+
+**Exit ticket.** In one sentence each, explain the difference between:
+
+1. support and confidence;
+2. confidence and lift; and
+3. an association and a cause.
+
+Also state one limitation: **small counts or changing behavior can make a mined pattern
+unreliable.**
+
+*Further reading:* Agrawal & Srikant (1994), *Fast Algorithms for Mining Association
+Rules*; Hahsler et al., *arules* documentation.

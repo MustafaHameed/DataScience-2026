@@ -1,6 +1,6 @@
 ---
-title: "Association Rule Mining (ARM) — Lecture Handout"
-subtitle: "Introduction with R — Computer Accessories Dataset"
+title: "Association Rule Mining (ARM)"
+subtitle: "A Simple-to-Intermediate Lecture Handout with R"
 author: "Dr. Mustafa Hameed"
 date: today
 format:
@@ -8,10 +8,10 @@ format:
     documentclass: article
     papersize: letter
     geometry:
-      - margin=1in
-    fontsize: 11pt
+      - margin=0.85in
+    fontsize: 10.5pt
     toc: true
-    toc-depth: 3
+    toc-depth: 2
     number-sections: true
     colorlinks: true
     linkcolor: blue
@@ -19,62 +19,139 @@ format:
     header-includes: |
       \usepackage{booktabs}
       \usepackage{longtable}
-      \usepackage{colortbl}
       \usepackage{xcolor}
-      \definecolor{darkblue}{HTML}{2C3E50}
-      \definecolor{accentblue}{HTML}{2980B9}
       \usepackage{fancyhdr}
+      \definecolor{darkblue}{HTML}{2C3E50}
       \pagestyle{fancy}
-      \fancyhead[L]{ARM Lecture Handout}
+      \fancyhead[L]{Association Rule Mining with R}
       \fancyhead[R]{Dr. Mustafa Hameed}
       \fancyfoot[C]{\thepage}
 ---
 
-# What is Association Rule Mining?
+# Lesson Overview
 
-**Association Rule Mining (ARM)** is a data mining technique that discovers interesting relationships (associations) among items in large datasets.
+Association Rule Mining (ARM) finds items that occur together in transactions.
+A common application is **market basket analysis**, but the same idea can be
+applied to courses taken together, symptoms recorded together, pages visited
+together, or tools used in the same project.
 
--   **Goal:** Find hidden patterns — which items are frequently purchased together?
--   **Classic application:** Market Basket Analysis
--   **Other uses:** Healthcare (co-diagnoses), web mining (click patterns), course enrollment
+## Learning Objectives
 
-**Example rule:** {laptop, mouse} → {keyboard}
-*"Customers who buy a laptop and a mouse also tend to buy a keyboard."*
+By the end of this handout, you should be able to:
 
----
+1. Explain transactions, itemsets, antecedents, and consequents.
+2. Calculate support, confidence, lift, and conviction.
+3. Explain why high confidence does not always mean a useful rule.
+4. Describe how the Apriori algorithm prunes the search space.
+5. Mine, filter, inspect, and visualize rules with R.
 
-# Key Definitions
+## First Think
 
-| Term | Definition |
-|:------|:-----------|
-| **Transaction** | A single purchase event (one receipt / one basket) |
-| **Item** | An individual product in a transaction |
-| **Itemset** | A collection of one or more items, e.g., {laptop, mouse} |
-| **Association Rule** | An implication X → Y: "if X then Y" |
-| **Antecedent (LHS)** | The "if" part of a rule — the left-hand side |
-| **Consequent (RHS)** | The "then" part of a rule — the right-hand side |
-
-: Key ARM terminology {.striped}
+Suppose 80% of all customers buy a keyboard. If 80% of laptop buyers also buy a
+keyboard, is that a useful discovery? **Pause and predict before reading the
+next sections.**
 
 ---
 
-# The Four Key Measures
+# Core Vocabulary
 
-| # | Measure | Formula | Question Answered |
-|:--|:--------|:--------|:------------------|
-| 1 | **Support** | freq(A ∪ B) / N | How common is this itemset? |
-| 2 | **Confidence** | Supp(A ∪ B) / Supp(A) | How reliable is this rule? |
-| 3 | **Lift** | Conf(A→B) / Supp(B) | Is it better than random chance? |
-| 4 | **Conviction** | (1 − Supp(B)) / (1 − Conf) | How dependent is the rule? |
+A rule has the form
 
-: The four measures of ARM quality
+$$
+\{A\} \rightarrow \{B\}
+$$
+
+which means: **"When the items in A occur, B also tends to occur."**
+It does *not* mean that A causes B.
+
+| Term | Meaning | Example |
+|:-----|:--------|:--------|
+| **Transaction** | One recorded event or basket | One customer's receipt |
+| **Item** | One distinct value in a transaction | `mouse` |
+| **Itemset** | A group of one or more items | `{laptop, mouse}` |
+| **Antecedent / LHS** | The "if" or left-hand side of a rule | `{laptop, mouse}` |
+| **Consequent / RHS** | The "then" or right-hand side | `{keyboard}` |
+| **Frequent itemset** | An itemset meeting a minimum support threshold | `{mouse, mousepad}` |
+| **Association rule** | A directional pattern generated from a frequent itemset | `{mouse} -> {mousepad}` |
+
+: Essential ARM vocabulary
+
+The rule direction matters. Buying a mouse may predict buying a mousepad with
+one confidence, while buying a mousepad may predict buying a mouse with a
+different confidence. Support and lift are symmetric for a two-item rule;
+confidence generally is not.
 
 ---
 
-# Dataset — Computer Accessories (N = 10)
+# Four Measures of Rule Quality
+
+Let $N$ be the total number of transactions and let $n(X)$ be the number of
+transactions containing every item in itemset $X$.
+
+## Support: How Common?
+
+$$
+\operatorname{Support}(A \cup B)
+= \frac{n(A \cup B)}{N}
+$$
+
+Support answers: **"In what fraction of all transactions do both sides occur?"**
+Use it to reject patterns based on too few observations.
+
+## Confidence: How Often Is the Rule Correct?
+
+$$
+\operatorname{Confidence}(A \rightarrow B)
+= \frac{\operatorname{Support}(A \cup B)}
+       {\operatorname{Support}(A)}
+$$
+
+Confidence is the conditional probability
+$P(B\mid A)$. It answers: **"Among transactions containing A, how many also
+contain B?"**
+
+## Lift: Is the Rule Better Than Chance?
+
+$$
+\operatorname{Lift}(A \rightarrow B)
+= \frac{\operatorname{Confidence}(A \rightarrow B)}
+       {\operatorname{Support}(B)}
+$$
+
+| Lift | Interpretation |
+|:-----|:---------------|
+| $>1$ | Positive association: B occurs more often with A than in general |
+| $=1$ | Independence: knowing A does not change the chance of B |
+| $<1$ | Negative association: B occurs less often with A |
+
+Lift corrects for a consequent that is already popular. It is often the first
+measure to use when ranking interesting rules.
+
+## Conviction: How Much Evidence Against Independence?
+
+$$
+\operatorname{Conviction}(A \rightarrow B)
+= \frac{1-\operatorname{Support}(B)}
+       {1-\operatorname{Confidence}(A \rightarrow B)}
+$$
+
+Conviction is 1 under independence and greater than 1 for a positive rule. A
+rule with confidence 1 has infinite conviction, which R may display as `Inf`.
+In practice, support, confidence, and lift are easier to explain first;
+conviction adds another comparison with the baseline failure rate.
+
+> **No single measure tells the whole story.** Support establishes prevalence,
+> confidence describes predictability, and lift/conviction compare the rule with
+> what would happen at random.
+
+---
+
+# Teaching Dataset: Computer Accessories
+
+The dataset has $N=10$ transactions:
 
 | TID | Items Purchased |
-|:----|:----------------|
+|:---:|:----------------|
 | T1 | laptop, mouse, keyboard |
 | T2 | laptop, mouse |
 | T3 | laptop, keyboard, USB hub |
@@ -86,267 +163,349 @@ format:
 | T9 | laptop, mouse, keyboard, mousepad |
 | T10 | laptop, keyboard |
 
-: 10 transactions, 7 unique items
+: Ten baskets and seven unique items
+
+## Count Before You Calculate
+
+| Item | Count | Support |
+|:-----|------:|--------:|
+| laptop | 7 | 0.70 |
+| mouse | 7 | 0.70 |
+| keyboard | 8 | 0.80 |
+| USB hub | 2 | 0.20 |
+| mousepad | 3 | 0.30 |
+| webcam | 1 | 0.10 |
+| headset | 1 | 0.10 |
+
+: Single-item frequency table
+
+**Counting rule:** count a transaction once even if an item name were repeated
+in a receipt. In a transaction dataset, each item is represented as present or
+absent, not as a purchase quantity.
 
 ---
 
-# Item Counts by Hand
+# Worked Example 1: A High-Confidence but Unhelpful Rule
 
-| Item | Transactions | Count | Support |
-|:-----|:-------------|:-----:|:-------:|
-| laptop | T1, T2, T3, T5, T7, T9, T10 | 7 | 0.70 |
-| mouse | T1, T2, T4, T5, T6, T7, T9 | 7 | 0.70 |
-| keyboard | T1, T3, T4, T5, T7, T8, T9, T10 | 8 | 0.80 |
-| USB hub | T3, T5 | 2 | 0.20 |
-| mousepad | T4, T6, T9 | 3 | 0.30 |
-| webcam | T7 | 1 | 0.10 |
-| headset | T8 | 1 | 0.10 |
+Evaluate
 
-: Individual item support values
+$$
+\{\text{laptop, mouse}\}\rightarrow\{\text{keyboard}\}.
+$$
 
----
+## Count the Relevant Transactions
 
-# Hand Calculation — Rule 1: {laptop, mouse} → {keyboard}
+| Set | Matching Transactions | Count |
+|:----|:----------------------|------:|
+| `{laptop, mouse}` | T1, T2, T5, T7, T9 | 5 |
+| `{laptop, mouse, keyboard}` | T1, T5, T7, T9 | 4 |
+| `{keyboard}` | T1, T3, T4, T5, T7, T8, T9, T10 | 8 |
 
-## Step 1: Support
+## Calculate
 
-Find transactions containing **all three items** {laptop, mouse, keyboard}:
+$$
+\text{Support}=\frac{4}{10}=0.40
+$$
 
-- T1: laptop, mouse, keyboard ✓
-- T5: laptop, mouse, keyboard, USB hub ✓
-- T7: laptop, mouse, keyboard, webcam ✓
-- T9: laptop, mouse, keyboard, mousepad ✓
+$$
+\text{Confidence}=\frac{4}{5}=0.80
+$$
 
-$$\text{Support} = \frac{4}{10} = 0.40$$
+$$
+\text{Lift}=\frac{0.80}{8/10}=1.00
+$$
 
-**Interpretation:** 40% of all transactions contain laptop + mouse + keyboard.
+$$
+\text{Conviction}=\frac{1-0.80}{1-0.80}=1.00
+$$
 
-## Step 2: Confidence
+## Interpret
 
-Transactions with {laptop, mouse}: T1, T2, T5, T7, T9 → **5 transactions**
+The rule is correct 80% of the time, but keyboards occur in 80% of all baskets
+already. Therefore, the antecedent does not add predictive value:
 
-$$\text{Confidence} = \frac{\text{Support}(\{L,M,K\})}{\text{Support}(\{L,M\})} = \frac{0.40}{0.50} = 0.80$$
+$$
+P(\text{keyboard}\mid \text{laptop, mouse})
+=P(\text{keyboard})=0.80.
+$$
 
-**Interpretation:** When a customer buys a laptop + mouse, there is an **80% chance** they also buy a keyboard.
-
-## Step 3: Lift
-
-$$\text{Lift} = \frac{\text{Confidence}(A \rightarrow B)}{\text{Support}(B)} = \frac{0.80}{0.80} = 1.00$$
-
-**Interpretation:** Lift = 1.00 means buying laptop + mouse does **NOT** increase the chance of buying a keyboard. They are **independent**. This happens because keyboard is already in 80% of transactions.
-
-## Step 4: Conviction
-
-$$\text{Conviction} = \frac{1 - \text{Support}(\text{keyboard})}{1 - \text{Confidence}} = \frac{1 - 0.80}{1 - 0.80} = \frac{0.20}{0.20} = 1.00$$
-
-**Interpretation:** Conviction = 1.00 confirms **independence** — consistent with Lift = 1.00.
+Lift and conviction both equal 1, indicating independence. The rule should not
+drive a special recommendation.
 
 ---
 
-# Hand Calculation — Rule 2: {mouse} → {mousepad}
+# Worked Example 2: A More Useful Rule
 
-| Step | Calculation | Result |
-|:-----|:-----------|:------:|
-| Transactions with {mouse, mousepad} | T4, T6, T9 | 3 |
-| Support({mouse, mousepad}) | 3 / 10 | **0.30** |
-| Support({mouse}) | 7 / 10 | 0.70 |
-| Support({mousepad}) | 3 / 10 | 0.30 |
-| Confidence | 0.30 / 0.70 | **0.429** |
-| Lift | 0.429 / 0.30 | **1.43** |
-| Conviction | (1−0.30) / (1−0.429) | **1.23** |
+Evaluate
 
-: Step-by-step for {mouse} → {mousepad}
+$$
+\{\text{mouse}\}\rightarrow\{\text{mousepad}\}.
+$$
 
-**Interpretation:**
+- Three baskets contain both items: T4, T6, and T9.
+- Seven baskets contain mouse.
+- Three baskets contain mousepad.
 
--   **Lift = 1.43** — buying a mouse increases the chance of buying a mousepad by **43%** over random.
--   **Conviction = 1.23** — there is genuine dependency between mouse and mousepad.
--   ✅ This is a **useful, actionable** association rule!
+| Measure | Calculation | Result |
+|:--------|:------------|-------:|
+| Support | $3/10$ | 0.300 |
+| Confidence | $3/7$ | 0.429 |
+| Lift | $0.429/0.30$ | 1.429 |
+| Conviction | $(1-0.30)/(1-0.429)$ | 1.225 |
 
----
-
-# Hand Calculation — Rule 3: {laptop} → {mouse}
-
-| Step | Calculation | Result |
-|:-----|:-----------|:------:|
-| Transactions with {laptop, mouse} | T1, T2, T5, T7, T9 | 5 |
-| Support({laptop, mouse}) | 5 / 10 | **0.50** |
-| Support({laptop}) | 7 / 10 | 0.70 |
-| Support({mouse}) | 7 / 10 | 0.70 |
-| Confidence | 0.50 / 0.70 | **0.714** |
-| Lift | 0.714 / 0.70 | **1.02** |
-| Conviction | (1−0.70) / (1−0.714) | **1.05** |
-
-: Step-by-step for {laptop} → {mouse}
-
-**Interpretation:**
-
--   **Lift = 1.02** — almost no increase beyond random chance.
--   **Conviction = 1.05** — very slight dependency.
--   This is a **borderline** rule — laptop and mouse are nearly independent.
+Mousepad purchases occur 30% of the time overall but about 43% of the time among
+mouse buyers. The lift of 1.429 means they are about 43% more likely together
+than under independence. This rule is worth testing in a bundle, placement
+experiment, or recommendation.
 
 ---
 
-# Comparison of All Three Rules
+# Reading a Rule Carefully
 
-| Rule | Support | Confidence | Lift | Conviction | Verdict |
-|:-----|:-------:|:----------:|:----:|:----------:|:--------|
-| {laptop,mouse} → {keyboard} | 0.40 | 0.80 | 1.00 | 1.00 | Independent |
-| {mouse} → {mousepad} | 0.30 | 0.43 | **1.43** | **1.23** | ✅ Useful |
-| {laptop} → {mouse} | 0.50 | 0.71 | 1.02 | 1.05 | Borderline |
+Use this four-question checklist:
 
-: Side-by-side rule comparison
+1. **Is it common enough?** Check support and the absolute count.
+2. **Does it predict correctly often?** Check confidence.
+3. **Does it improve on the baseline?** Check lift; compare with the support of
+   the consequent.
+4. **Is it actionable and ethical?** Consider margin, timing, customer
+   experience, privacy, and fairness before using it.
 
-**Key Insight:** The rule with the **highest confidence** (0.80) is the **least useful** (Lift = 1.0).
-The rule with the **highest lift** (1.43) is the **most actionable**!
+## Rule Comparison
 
-> **Lesson:** Never rely on confidence alone — always check Lift and Conviction.
+| Rule | Support | Confidence | Lift | Verdict |
+|:-----|--------:|-----------:|-----:|:--------|
+| `{laptop, mouse} -> {keyboard}` | 0.40 | 0.80 | 1.00 | Common but not informative |
+| `{mouse} -> {mousepad}` | 0.30 | 0.429 | 1.429 | Positive and potentially useful |
+| `{laptop} -> {mouse}` | 0.50 | 0.714 | 1.020 | Nearly independent |
 
----
+: Compare all measures, not only confidence
 
-# How to Interpret ARM Results
+**Thresholds are context-dependent.** A minimum support of 0.20 is convenient
+for this 10-row teaching set because it requires at least two transactions. A
+real shop with millions of baskets might use a much lower support, a larger
+absolute count, and a different confidence threshold.
 
-## Measure Interpretation Guide
+## Common Mistakes
 
-| Measure | What to Look For |
-|:--------|:-----------------|
-| **Support** | Filter out rare patterns. Typical min: 0.10 – 0.30 |
-| **Confidence** | High confidence (≥ 0.50) means the rule fires correctly often |
-| **Lift** | > 1 = useful  ·  > 1.5 = strong  ·  > 2 = very strong |
-| **Conviction** | > 1 = dependent  ·  > 1.5 = strong dependency |
-
-: Interpretation thresholds
-
-## Business Actions Based on Lift
-
-| Lift Range | Recommended Action |
-|:-----------|:-------------------|
-| **Lift > 2.0** | Strong bundle — create a package deal |
-| **Lift 1.5–2.0** | Cross-sell — recommend at checkout |
-| **Lift 1.1–1.5** | Place nearby — adjacent shelves / web sections |
-| **Lift ≈ 1.0** | No action — items are independent |
-| **Lift < 1.0** | Separate — avoid placing together |
-
-: Business decision framework
-
-## Common Interpretation Pitfalls
-
-| Pitfall | Why it's Wrong | Solution |
-|:--------|:---------------|:---------|
-| Trusting high confidence alone | The consequent may just be very popular | Always check Lift |
-| Ignoring support | Rule may be based on very few cases | Set minimum support |
-| Treating rules as causal | ARM finds correlation, not causation | Use A/B testing to confirm |
-| Using only one measure | Each measure captures a different aspect | Check all four |
+| Mistake | Better Practice |
+|:--------|:----------------|
+| Treating a rule as causation | Say "associated with," then test an intervention |
+| Ranking only by confidence | Check lift and the consequent's baseline support |
+| Keeping rules with tiny counts | Inspect the count and minimum sample requirements |
+| Setting thresholds without context | Explain why a support/confidence cut-off makes sense |
+| Reporting every generated rule | Remove redundant rules and focus on a business question |
 
 ---
 
-# The Apriori Algorithm
+# Apriori: How R Avoids Checking Everything
 
-The **Apriori algorithm** efficiently finds frequent itemsets without checking every possible combination.
+The **Apriori principle** says:
 
-**How it works:**
+> If an itemset is infrequent, every larger itemset containing it is also
+> infrequent.
 
-1.  **Set minimum support** threshold to prune rare itemsets
-2.  **Find frequent 1-itemsets** (individual items meeting min support)
-3.  **Build 2-itemsets** by joining frequent 1-itemsets
-4.  **Continue growing** until no new frequent itemsets are found
-5.  **Generate rules** from frequent itemsets that meet minimum confidence
+For example, if `{webcam}` has support below the minimum, then
+`{webcam, mouse}` cannot meet that minimum. Apriori therefore does not need to
+build and test that larger itemset.
 
-**Anti-monotone (Apriori) property:** If an itemset is *not* frequent, none of its supersets can be frequent.
+## Algorithm
 
-*Example:* If {webcam, headset} has support below the threshold, then {webcam, headset, mouse} cannot be frequent either — so we prune it immediately.
+1. Choose minimum support and confidence.
+2. Find frequent 1-itemsets.
+3. Join them into candidate 2-itemsets.
+4. Remove candidates containing an infrequent subset.
+5. Count the remaining candidates and keep those meeting minimum support.
+6. Repeat for larger itemsets until no frequent candidates remain.
+7. Split frequent itemsets into candidate rules and keep rules meeting minimum
+   confidence.
+
+With `minimum support = 0.20` in this dataset, webcam and headset (support
+$1/10$) are pruned before larger combinations containing them are generated.
 
 ---
 
-# R Implementation
+# Implementing the Same Analysis in R
 
-## Load Packages
+Run the complete, commented script
+[`ARM_Lecture_Handout.R`](./ARM_Lecture_Handout.R) in the same folder as this
+handout. Install `arules` once if R reports that it is missing.
+
+## 1. Prepare the Data
 
 ```r
+# Install only once if needed:
+# install.packages("arules")
+
 library(arules)
-library(arulesViz)
-library(ggplot2)
-```
 
-## Create the Dataset
-
-```r
 baskets <- list(
-  T1  = c("laptop","mouse","keyboard"),
-  T2  = c("laptop","mouse"),
-  T3  = c("laptop","keyboard","USB hub"),
-  T4  = c("mouse","keyboard","mousepad"),
-  T5  = c("laptop","mouse","keyboard","USB hub"),
-  T6  = c("mouse","mousepad"),
-  T7  = c("laptop","mouse","keyboard","webcam"),
-  T8  = c("keyboard","headset"),
-  T9  = c("laptop","mouse","keyboard","mousepad"),
-  T10 = c("laptop","keyboard")
+  T1  = c("laptop", "mouse", "keyboard"),
+  T2  = c("laptop", "mouse"),
+  T3  = c("laptop", "keyboard", "USB hub"),
+  T4  = c("mouse", "keyboard", "mousepad"),
+  T5  = c("laptop", "mouse", "keyboard", "USB hub"),
+  T6  = c("mouse", "mousepad"),
+  T7  = c("laptop", "mouse", "keyboard", "webcam"),
+  T8  = c("keyboard", "headset"),
+  T9  = c("laptop", "mouse", "keyboard", "mousepad"),
+  T10 = c("laptop", "keyboard")
 )
-txns <- as(baskets, "transactions")
+
+transactions <- as(baskets, "transactions")
+inspect(transactions)
 ```
 
-## Run Apriori
+The resulting `transactions` object is a sparse item-by-transaction structure
+designed for ARM. Use `length(transactions)` for the transaction count and
+`itemLabels(transactions)` for the item vocabulary.
+
+## 2. Verify the Rule by Counting
 
 ```r
-rules <- apriori(txns,
-  parameter = list(supp = 0.20, conf = 0.50, minlen = 2))
-inspect(sort(rules, by = "lift", decreasing = TRUE))
+contains <- function(basket, items) {
+  all(items %in% basket)
+}
+
+N <- length(baskets)
+n_both <- sum(vapply(
+  baskets, contains,
+  logical(1), items = c("laptop", "mouse", "keyboard")
+))
+n_lhs <- sum(vapply(
+  baskets, contains,
+  logical(1), items = c("laptop", "mouse")
+))
+n_rhs <- sum(vapply(
+  baskets, contains,
+  logical(1), items = "keyboard"
+))
+
+support <- n_both / N
+confidence <- n_both / n_lhs
+lift <- confidence / (n_rhs / N)
+conviction <- (1 - n_rhs / N) / (1 - confidence)
 ```
 
-## Verify Hand Calculations
+Expected values are `0.40`, `0.80`, `1.00`, and `1.00`.
+
+## 3. Run Apriori
 
 ```r
-# Rule 1: {laptop, mouse} → {keyboard}
-subset_rules <- subset(rules,
-  subset = lhs %ain% c("laptop","mouse") & rhs %in% "keyboard")
-inspect(subset_rules)
+rules <- apriori(
+  transactions,
+  parameter = list(
+    supp = 0.20,
+    conf = 0.50,
+    minlen = 2
+  )
+)
 
-# Rule 2: {mouse} → {mousepad}
-subset_rules2 <- subset(rules,
-  subset = lhs %in% "mouse" & rhs %in% "mousepad")
-inspect(subset_rules2)
+ranked_rules <- sort(rules, by = "lift", decreasing = TRUE)
+inspect(head(ranked_rules, 10))
 ```
 
-## Visualize
+Important output columns:
+
+| Column | Question |
+|:-------|:---------|
+| `lhs` | What is the antecedent? |
+| `rhs` | What is the consequent? |
+| `support` | How common is the complete itemset? |
+| `confidence` | How often does the rule fire correctly? |
+| `coverage` | How common is the antecedent alone? |
+| `lift` | How much does the rule improve over the consequent baseline? |
+| `count` | In how many transactions did both sides occur? |
+
+## 4. Filter Rules by a Business Question
 
 ```r
-# Scatter plot
-plot(rules, method = "scatterplot",
-     measure = c("support","confidence"),
-     shading = "lift", engine = "ggplot2")
+mousepad_rules <- subset(
+  rules,
+  subset = lhs %in% "mouse" & rhs %in% "mousepad"
+)
 
-# Network graph
-plot(rules, method = "graph", engine = "htmlwidget")
+inspect(mousepad_rules)
+```
+
+The `%in%` operator checks an item in the left- or right-hand side. Filtering
+alone does not validate a recommendation; inspect the count and metrics and
+then test the action.
+
+## 5. Visualize
+
+`arulesViz` is optional. The scatterplot is useful for comparing many rules:
+support is on one axis, confidence on the other, and color represents lift.
+
+```r
+# install.packages("arulesViz")  # Install once, if desired.
+if (requireNamespace("arulesViz", quietly = TRUE)) {
+  library(arulesViz)
+  plot(
+    ranked_rules,
+    method = "scatterplot",
+    measure = c("support", "confidence"),
+    shading = "lift"
+  )
+}
 ```
 
 ---
 
-# Key Takeaways
+# Mini Lab: Learn by Changing One Thing
 
-1.  **Support** — how common is the pattern? (frequency)
-2.  **Confidence** — how reliable is the rule? (conditional probability)
-3.  **Lift > 1** — the rule is better than random guessing (association strength)
-4.  **Conviction > 1** — items are genuinely dependent (dependency)
-5.  **Always check Lift** before trusting a high-confidence rule
-6.  The **Apriori algorithm** prunes efficiently using the anti-monotone property
-7.  R packages **arules** + **arulesViz** make ARM accessible for analysis and visualization
+## Guided Questions
+
+1. Count the transactions for
+   `{keyboard} -> {laptop}` by hand. Predict support, confidence, and lift.
+2. Run the R function in the companion script to check your answer.
+3. Change `supp` from 0.20 to 0.10. How many rules are added and why?
+4. Change `conf` from 0.50 to 0.80. Which rules disappear?
+5. Find rules with `mouse` on the RHS. How does their direction differ from
+   rules with `mouse` on the LHS?
+6. Explain one action for a high-lift rule. What experiment would test whether
+   that action helps?
+
+## Answer Check
+
+For `{keyboard} -> {laptop}`:
+
+| Measure | Result |
+|:--------|-------:|
+| Support | 0.600 |
+| Confidence | 0.750 |
+| Lift | 1.071 |
+
+This rule has high confidence, but its lift is only slightly above 1. It offers
+limited improvement over the laptop baseline support of 0.70.
 
 ---
 
-# Practice Exercises
+# Takeaway
 
-1.  Change the support threshold from 0.20 to 0.10 — how many more rules appear?
-2.  Add 5 more transactions to the dataset — do the measures change significantly?
-3.  Filter rules where "mouse" is on the RHS — what predicts mouse purchases?
-4.  Calculate all four measures by hand for: {keyboard} → {laptop}
-5.  Find a rule with Lift > 1.5 and explain the business action you would take.
+ARM is a workflow, not just a package call:
+
+1. Start with a clear transaction definition.
+2. Count items and itemsets.
+3. Use support to establish enough evidence.
+4. Use confidence to estimate how often a rule is correct.
+5. Use lift (and conviction) to compare the rule with random co-occurrence.
+6. Use Apriori to search efficiently.
+7. Interpret rules as associations and validate proposed actions with evidence.
+
+**Memory aid:** **Count, Calculate, Compare, Confirm.**
 
 ---
 
 # References
 
-1.  Agrawal, R., & Srikant, R. (1994). Fast algorithms for mining association rules. *Proceedings of the 20th International Conference on Very Large Databases (VLDB)*, 487–499.
-2.  Hahsler, M., Grün, B., & Hornik, K. (2005). arules — A computational environment for mining association rules and frequent item sets. *Journal of Statistical Software*, 14(15).
-3.  Hahsler, M. (2017). arulesViz: Visualizing Association Rules and Frequent Itemsets. *Journal of Statistical Software*, 76(2).
-4.  Brin, S., Motwani, R., Ullman, J. D., & Tsur, S. (1997). Dynamic itemset counting and implication rules for market basket data. *ACM SIGMOD Record*, 26(2), 255–264.
+1. Agrawal, R., & Srikant, R. (1994). Fast algorithms for mining association
+   rules. *Proceedings of the 20th VLDB Conference*, 487--499.
+2. Hahsler, M., Grün, B., & Hornik, K. (2005). arules: A computational
+   environment for mining association rules and frequent item sets. *Journal of
+   Statistical Software, 14*(15).
+3. Hahsler, M. (2017). arulesViz: Visualizing association rules and frequent
+   itemsets. *Journal of Statistical Software, 76*(2).
+4. Brin, S., Motwani, R., Ullman, J. D., & Tsur, S. (1997). Dynamic itemset
+   counting and implication rules for market basket data. *ACM SIGMOD Record,
+   26*(2), 255--264.

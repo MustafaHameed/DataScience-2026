@@ -1,0 +1,435 @@
+---
+title: "Exploratory Data Analysis with iris"
+subtitle: "Read the plots, compare species, and choose features"
+author: "Dr. Mustafa Hameed"
+date: today
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.82in
+    fontsize: 10.5pt
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    fig-pos: H
+    colorlinks: true
+    linkcolor: blue
+    highlight-style: github
+    header-includes: |
+      \usepackage{float}
+      \usepackage{needspace}
+      \usepackage{booktabs}
+      \usepackage{longtable}
+      \usepackage{xcolor}
+      \usepackage{fancyhdr}
+      \pagestyle{fancy}
+      \fancyhead[L]{EDA with iris}
+      \fancyhead[R]{Dr. Mustafa Hameed}
+      \fancyfoot[C]{\thepage}
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Lesson Overview
+
+The `iris` dataset is a classic example for exploring numeric measurements,
+categorical groups, and classification. It contains measurements of three iris
+species.
+
+## Learning Objectives
+
+By the end of this handout, you should be able to:
+
+1. Distinguish numeric features from a categorical response.
+2. Inspect distributions and species balance.
+3. Compare groups with boxplots and summaries.
+4. Identify useful relationships for classification.
+5. Explain why EDA evidence is not a finished predictive model.
+
+## Main Question
+
+> **Which flower measurements help distinguish the three species?**
+
+---
+
+# Dataset Context
+
+```{r}
+#| label: setup
+data(iris)
+flowers <- iris
+```
+
+`iris` contains 150 flowers: 50 observations each for *setosa*, *versicolor*,
+and *virginica*.
+
+| Variable | Meaning | Unit / Type |
+|:---------|:--------|:------------|
+| `Sepal.Length` | Sepal length | Centimeters, numeric |
+| `Sepal.Width` | Sepal width | Centimeters, numeric |
+| `Petal.Length` | Petal length | Centimeters, numeric |
+| `Petal.Width` | Petal width | Centimeters, numeric |
+| `Species` | Iris species | Factor with 3 levels |
+
+: Variables in the iris dataset
+
+The four measurements are called **features** or **predictors**. `Species` is
+the category that a classification model would try to predict.
+
+---
+
+# Step 1: Inspect the Data
+
+```{r}
+#| label: inspect
+dim(flowers)
+head(flowers, 3)
+str(flowers, vec.len = 2)
+```
+
+There are 150 rows and 5 variables. `Species` is a factor, while the other
+variables are numeric.
+
+## Quality and Balance
+
+```{r}
+#| label: quality
+#| echo: true
+# Count missing entries by column, then count the flowers in each class.
+colSums(is.na(flowers))
+table(flowers$Species)
+prop.table(table(flowers$Species))
+```
+
+There are no missing values in this dataset, and the three classes are exactly
+balanced. Each count is 50, so each share is $50/150=1/3$.
+A classifier that predicts one fixed species would get 50 of these 150 rows correct. A class imbalance check is important because EDA on this perfectly
+balanced teaching dataset may be easier than work on a real dataset.
+
+---
+
+# Step 2: Summarize Measurements
+
+```{r}
+#| label: summary
+summary(flowers)
+```
+
+`summary()` combines the four numeric summaries with a frequency count for
+`Species`.
+
+## Feature Ranges
+
+```{r}
+#| label: ranges
+numeric_flower_variables <- flowers[c(
+  "Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width"
+)]
+round(rbind(
+  minimum = sapply(numeric_flower_variables, min),
+  median = sapply(numeric_flower_variables, median),
+  mean = sapply(numeric_flower_variables, mean),
+  maximum = sapply(numeric_flower_variables, max)
+), 2)
+```
+
+Ranges and averages alone hide differences between species. The next step is
+to compare the class groups.
+
+---
+
+\Needspace{4.4in}
+
+# Step 3: Examine Overall Distributions
+
+## Compare sepal and petal length
+
+```{r}
+#| label: fig-length-distributions
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Sepal and petal lengths across all 150 flowers."
+previous_layout <- par(mfrow = c(1, 2), mar = c(4.3, 4.0, 2.5, 0.6),
+                       cex.main = 0.95)
+hist(
+  flowers$Sepal.Length,
+  breaks = 10,
+  col = "steelblue",
+  border = "white",
+  main = "Sepal Length Distribution",
+  xlab = "Sepal length (cm)",
+  ylab = "Number of flowers"
+)
+hist(
+  flowers$Petal.Length,
+  breaks = 12,
+  col = "darkseagreen",
+  border = "white",
+  main = "Petal Length Distribution",
+  xlab = "Petal length (cm)",
+  ylab = "Number of flowers"
+)
+par(previous_layout)
+```
+
+
+Petal length has a low cluster below 2 cm and a gap before the next group of values.
+The species boxplots below show which group accounts for the short petals.
+
+> **Important:** an overall plot combines all species. Always ask whether a
+> grouped or faceted plot would reveal a more useful structure.
+
+---
+
+# Step 4: Compare Species
+
+## Petal Length by Species
+
+```{r}
+#| label: petal-length-box
+#| fig-width: 6.2
+#| fig-height: 3.4
+#| fig-cap: "Petal length separates the species strongly"
+boxplot(
+  Petal.Length ~ Species,
+  data = flowers,
+  col = c("pink", "lightblue", "lightgreen"),
+  main = "Petal Length by Species",
+  xlab = "Species",
+  ylab = "Petal length (cm)"
+)
+```
+
+```{r}
+#| label: petal-length-summary
+#| echo: true
+# The formula reads "summarize petal length within each species".
+petal_summary <- aggregate(Petal.Length ~ Species, flowers, function(x) {
+  c(n = length(x), median = median(x), min = min(x), max = max(x))
+})
+knitr::kable(data.frame(Species = petal_summary$Species,
+                        petal_summary$Petal.Length), digits = 2)
+```
+
+Read the median line inside each box, then check its value in the table.
+Median petal lengths are 1.50, 4.35, and 5.55 cm for setosa, versicolor, and
+virginica. The raw setosa measurements end at 1.9 cm. Versicolor starts at
+3.0 cm, and its 3.0 to 5.1 cm range overlaps virginica's 4.5 to 6.9 cm range.
+A length of 4.8 cm could belong to either of those two species.
+
+## Sepal Width by Species
+
+```{r}
+#| label: sepal-width-box
+#| fig-width: 6.2
+#| fig-height: 3.4
+#| fig-cap: "Sepal width shows different but less complete separation"
+boxplot(
+  Sepal.Width ~ Species,
+  data = flowers,
+  col = c("pink", "lightblue", "lightgreen"),
+  main = "Sepal Width by Species",
+  xlab = "Species",
+  ylab = "Sepal width (cm)"
+)
+```
+
+A variable can show group differences without perfectly separating every
+observation. EDA helps identify useful variables; a classifier combines them.
+
+---
+
+\Needspace{4.4in}
+
+# Step 5: Explore Feature Relationships
+
+## Compare the two pairs of features
+
+```{r}
+#| label: fig-feature-relationships
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Each point is one flower. Color and symbol identify its species."
+previous_layout <- par(mfrow = c(1, 2), mar = c(4.3, 4.0, 2.5, 0.6),
+                       cex.main = 0.95)
+plot(
+  flowers$Petal.Length, flowers$Petal.Width,
+  col = as.integer(flowers$Species),
+  pch = c(16, 17, 15)[flowers$Species],
+  main = "Petal dimensions",
+  xlab = "Petal length (cm)",
+  ylab = "Petal width (cm)"
+)
+legend(
+  "topleft",
+  legend = levels(flowers$Species),
+  col = seq_along(levels(flowers$Species)),
+  pch = c(16, 17, 15),
+  bty = "n"
+)
+plot(
+  flowers$Sepal.Length, flowers$Sepal.Width,
+  col = as.integer(flowers$Species),
+  pch = c(16, 17, 15)[flowers$Species],
+  main = "Sepal dimensions",
+  xlab = "Sepal length (cm)",
+  ylab = "Sepal width (cm)"
+)
+legend(
+  "topright", cex = 0.78,
+  legend = levels(flowers$Species),
+  col = seq_along(levels(flowers$Species)),
+  pch = c(16, 17, 15),
+  bty = "n"
+)
+par(previous_layout)
+```
+
+The petal plot shows a well-separated setosa group. Versicolor and virginica share some of the same petal dimensions. Compare the sepal plot, where the two species overlap more.
+
+---
+
+# Step 6: Correlation
+
+```{r}
+#| label: correlations
+round(cor(numeric_flower_variables), 2)
+```
+
+Find petal length and petal width in the matrix. Their **pooled** correlation
+is 0.96, a strong positive linear association across all 150 flowers. Compare
+it with the three correlations calculated within species below.
+
+\Needspace{1.5in}
+
+```{r}
+#| label: species-correlations
+# Recalculate the same pair within each species for a fair comparison.
+petal_cor <- sapply(split(flowers, flowers$Species), function(group) {
+  cor(group$Petal.Length, group$Petal.Width)
+})
+knitr::kable(data.frame(Species = names(petal_cor),
+                        Correlation = unname(petal_cor)), digits = 2)
+```
+
+Within-species correlations for the same pair are 0.33 (setosa), 0.79
+(versicolor), and 0.32 (virginica). The pooled value is stronger because the
+species also differ in both petal dimensions. Read the colored scatterplot
+again and compare the trend across groups with the trend inside one group.
+
+---
+
+# Step 7: Filter and Aggregate
+
+## Long-Petal Flowers
+
+The companion script selects flowers with `Petal.Length > 4`:
+
+```{r}
+#| label: filter
+#| echo: true
+# Keep only rows above 4 cm. table() retains the original species levels.
+long_petals <- flowers[
+  flowers$Petal.Length > 4,
+  c("Species", "Petal.Length")
+]
+nrow(long_petals)
+table(long_petals$Species)
+```
+
+The filter keeps 84 flowers: 34 versicolor, 50 virginica, and zero setosa.
+A versicolor flower with petal length exactly 4 cm is excluded by the strict
+greater-than operator. The filter still leaves two species.
+
+## Aggregate by Species
+
+```{r}
+#| label: aggregate-filtered
+long_petal_means <- aggregate(
+  Petal.Length ~ Species,
+  data = long_petals,
+  FUN = mean
+)
+long_petal_means
+```
+
+```{r}
+#| label: post-filter
+subset(long_petal_means, Petal.Length > 5)
+```
+
+The mean among the selected versicolor flowers is 4.52 cm, up from 4.26 cm
+across all 50 versicolor flowers. Virginica's mean stays 5.55 cm because all
+50 of its flowers qualify. Only virginica passes the final mean-above-5 filter.
+
+---
+
+# From EDA to Classification
+
+Useful EDA asks:
+
+1. Which classes have different centers or spreads?
+2. Which features separate at least some classes?
+3. Are the classes balanced?
+4. Is the pattern caused by a few extreme observations?
+5. What combinations of features are promising?
+
+For `iris`, petal measurements look highly useful. However, EDA alone does not
+give a validated model. A modeling workflow should:
+
+- split data into training and test sets;
+- train the classifier only on training data;
+- evaluate predictions on unseen test data;
+- compare errors by species;
+- avoid claiming general performance from the same rows used to train.
+
+---
+
+# Mini Lab
+
+1. Draw a histogram of `Sepal.Width`. Is it symmetric?
+2. Which feature has the largest difference between setosa and virginica
+   means?
+3. Draw a boxplot of `Petal.Width` by `Species`.
+4. Calculate the percentage of flowers with `Petal.Length <= 2`. Which species
+   are they?
+5. Find one pair of measurements for which versicolor and virginica overlap.
+6. Explain how a train/test split would improve the credibility of a
+   classification result.
+
+**Check your work.** Petal length has the largest setosa-to-virginica mean
+difference ($5.552-1.462=4.09$ cm). All 50 flowers with petals at most 2 cm are
+setosa ($50/150\approx 33.3\%$). A test set reserved before feature selection
+or model fitting estimates performance on unseen flowers.
+
+---
+
+# R Reference
+
+Run the companion script
+[`Iris2025.R`](./Iris2025.R). Important functions include:
+
+| Task | R function |
+|:-----|:----------|
+| Class counts | `table(x$Species)` |
+| Class proportions | `prop.table(table(x$Species))` |
+| Grouped plot | `boxplot(y ~ Species, data = x)` |
+| Colored scatter plot | `plot(x, y, col = as.integer(Species))` |
+| Group summary | `aggregate(y ~ Species, data = x, FUN = mean)` |
+| Group subsets | `split(x, x$Species)` |
+
+**Memory aid:** **Inspect, Compare Groups, Combine Features, Validate.**
+
+---
+
+# References
+
+1. Fisher, R. A. (1936). The use of multiple measurements in taxonomic
+   problems. *Annals of Eugenics, 7*, 179--188.
+2. R Core Team (2024). *R: A Language and Environment for Statistical
+   Computing*. R Foundation for Statistical Computing.
+3. R documentation for `datasets::iris`.

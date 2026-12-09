@@ -1,0 +1,323 @@
+---
+title: "Clustering"
+subtitle: "From the idea of similarity to useful groups"
+author: "Dr. Mustafa Hameed"
+date: ""
+format:
+  pdf:
+    papersize: letter
+    geometry: margin=0.72in
+    fontsize: 10pt
+    colorlinks: true
+    toc: false
+    header-includes: |
+      \usepackage{xcolor}
+      \usepackage{tikz}
+      \usepackage{array}
+      \usetikzlibrary{positioning,arrows.meta,calc}
+      \definecolor{ink}{HTML}{174F57}
+      \definecolor{soft}{HTML}{EAF3F4}
+      \definecolor{aqua}{HTML}{2A9D8F}
+      \definecolor{gold}{HTML}{E9A825}
+      \usepackage{sectsty}
+      \allsectionsfont{\color{ink}}
+      \newcommand{\prompt}[1]{\textbf{\color{ink}Think before reading:} #1}
+      \newcommand{\checkpoint}[1]{\begin{center}\fcolorbox{ink}{soft}{\parbox{0.91\linewidth}{\textbf{Checkpoint:} #1}}\end{center}}
+---
+
+# 1. Notice groups before naming them
+
+Suppose a shop records each customer's **weekly visits** and **average spending**.
+There is no labelled “customer type” column. Clustering asks:
+
+> Can we divide these observations into groups that are more similar inside than
+> between groups?
+
+\begin{center}
+\begin{tikzpicture}[x=0.72cm,y=0.72cm]
+  \draw[->] (0,0) -- (10.4,0) node[right] {average spending};
+  \draw[->] (0,0) -- (0,6.5) node[above] {weekly visits};
+  \foreach \p in {(1.0,1.0),(1.5,1.4),(2.0,1.0),(1.2,1.8),(2.2,1.6)}
+    \fill[aqua] \p circle (0.11);
+  \foreach \p in {(4.4,4.7),(5.0,5.1),(5.5,4.5),(4.8,4.1),(5.8,5.2)}
+    \fill[gold] \p circle (0.11);
+  \foreach \p in {(7.5,1.5),(8.1,1.0),(8.7,1.7),(9.2,1.1),(8.2,2.1)}
+    \fill[ink] \p circle (0.11);
+\end{tikzpicture}
+\end{center}
+
+The points form three visible groups, but the data contains only two features—not
+three official labels.
+
+## The main idea
+
+| Term | Beginner meaning |
+|:--|:--|
+| **Observation** | One row: a customer, document, plant, device, or other object |
+| **Feature** | A measured property used to compare observations |
+| **Cluster** | A collection of observations treated as similar |
+| **Centroid** | A representative point at the centre of a cluster |
+| **Unsupervised learning** | Learning structure without a known answer label |
+
+\prompt{What makes the three groups in the picture look separate? What features might make two nearby points different in a real business?}
+
+## Learning targets
+
+By the end, you can explain clustering; connect features, distance, scaling, and
+centroids; follow k-means; compare major clustering methods; profile a result; and run
+a small R workflow.
+
+\newpage
+
+# 2. Similarity depends on representation
+
+An algorithm cannot understand “similar customer” by itself. It can only compare the
+numbers we provide.
+
+## Distance is a rule for “close”
+
+For numeric data, Euclidean distance is commonly used: points that differ little on
+many features are closer. Distance-based clustering therefore depends on:
+
+1. **which features are included;**
+2. **how the features are scaled;** and
+3. **which distance rule is used.**
+
+Changing any of these can change the clusters.
+
+## Scaling prevents one feature from dominating
+
+Consider weekly visits from 1--7 and annual spending from Rs. 5,000--200,000.
+Without scaling, the spending differences overwhelm the visit differences because
+their raw numbers are much larger.
+
+| Input | Suitable preparation |
+|:--|:--|
+| Numeric feature measured on different scales | Standardize or otherwise rescale |
+| Strongly skewed numeric feature | Consider a transformation |
+| Categorical feature | Use an appropriate encoding or similarity measure |
+| Missing value | Investigate and handle it deliberately |
+
+Scaling is not a minor display setting. It changes the meaning of “near.”
+
+## Cluster labels are names, not truths
+
+A program may call a group **cluster 1**. That label only identifies an algorithmic
+output. It does not mean “best customer,” “fraudulent device,” or any other permanent
+category.
+
+\checkpoint{A clustering result comes from observations, selected features, scaling, a distance rule, and an algorithm—not from the labels alone.}
+
+## Quick classification
+
+Which of these is a feature?
+
+1. age
+2. a cluster named “Group 2”
+3. number of visits
+4. the claim that nearby points are similar
+
+**Answers:** 1 and 3 are features. Group 2 is an output label. The similarity claim is
+an assumption of the analysis.
+
+\newpage
+
+# 3. Understand k-means step by step
+
+K-means tries to place $k$ centroids so that each point is near its assigned centroid.
+No point is assigned more than one cluster, and the number $k$ must be supplied.
+
+## The loop
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.6cm,
+  box/.style={draw=ink,rounded corners,fill=soft,minimum width=3.0cm,
+              minimum height=0.72cm,align=center},
+  arr/.style={-{Stealth[length=2mm]},thick,ink}
+]
+  \node[box] (a) {1. Choose $k$ centroids};
+  \node[box,right=of a] (b) {2. Assign each point\\to nearest centroid};
+  \node[box,right=of b] (c) {3. Move centroids\\to cluster centres};
+  \node[box,right=of c] (d) {4. Stop when\\assignments stabilize};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d.south) to[bend left=35] (b.south);
+  \node[anchor=north] at ($(b)!0.5!(d)+(0,-1.0)$) {repeat assignment and update};
+\end{tikzpicture}
+\end{center}
+
+## What k-means assumes
+
+K-means is most natural when clusters:
+
+- are roughly compact and similarly sized;
+- have a centre that represents the group;
+- do not form interlocking or curved shapes; and
+- are separated well enough for nearest-centroid assignment to help.
+
+Every observation is forced into one of the $k$ clusters, including unusual points.
+
+## Strengths and limits
+
+| Strength | Limit |
+|:--|:--|
+| Fast and simple on many datasets | User must choose $k$ |
+| Easy to explain as nearest centre | Initial centroids can affect the result |
+| Useful as a baseline | Often struggles with unequal, irregular, or overlapping groups |
+| Produces compact group summaries | Outliers are forced into a group |
+
+\prompt{A dataset has two curved moon-shaped groups with an outlier between them. Which k-means assumptions look weak?}
+
+\checkpoint{K-means does not discover “the true number of groups.” It finds the best nearby-centroid arrangement for a chosen $k$ and chosen representation.}
+
+\newpage
+
+# 4. Compare values of $k$ and inspect stability
+
+Choosing $k$ is a model-selection decision. There is rarely one graph that proves the
+answer.
+
+## Common evidence
+
+| Evidence | Question it helps answer |
+|:--|:--|
+| **Elbow plot** | Where do gains in compactness become much smaller? |
+| **Silhouette score** | How separated is each point from the nearest other group? |
+| **Stability check** | Do similar runs and resamples produce similar groups? |
+| **Cluster profile** | Can the groups be described in meaningful plain language? |
+| **Purpose of analysis** | Is the partition useful for the real decision? |
+
+An elbow is a clue, not a rule. Silhouette values near 1 suggest good separation,
+values near 0 suggest boundary points, and negative values suggest poor assignment.
+
+## Stability comes before storytelling
+
+Run the algorithm with multiple starting positions. A good R default is to let
+`kmeans()` try several starts with `nstart`. Then:
+
+1. repeat the analysis on a slightly different sample;
+2. compare broad group composition, not raw cluster numbers; and
+3. keep a simple solution if a more complex one is not meaningfully stronger.
+
+Cluster numbers are arbitrary: cluster 1 in one run may be cluster 3 in another.
+
+## Profile what the algorithm created
+
+For each cluster, report:
+
+- the number of observations;
+- representative feature values;
+- the range or spread of important features; and
+- a short, data-based description.
+
+Avoid creating a catchy label that goes beyond the measurements.
+
+**Example:** “Group A has 62 records with high visit frequency and low spending per
+visit” is a profile. “Group A is loyal but price-sensitive” includes an unmeasured
+psychological claim.
+
+\prompt{A silhouette score is strong, but the cluster profiles differ only slightly and do not support any action. Is the clustering useful? Why or why not?}
+
+\newpage
+
+# 5. Choose the method that matches the structure
+
+Different methods ask different questions, so no single algorithm is always best.
+
+| Method | Main idea | Strength | Main limitation |
+|:--|:--|:--|:--|
+| **K-means** | Assign points to $k$ nearest centres | Fast, simple baseline | Prefers compact, roughly round groups |
+| **Hierarchical** | Repeatedly merge nearby groups, or split them | Dendrogram shows several cut levels | Can be slow and merges cannot easily be undone |
+| **DBSCAN** | Dense areas become clusters; sparse points become noise | Handles irregular shapes and outliers | Sensitive to density settings and uneven densities |
+
+## Hierarchical clustering
+
+A **dendrogram** is a tree of joins. Observations are joined at increasing distances.
+Cutting the tree at one height produces one partition; cutting higher or lower produces
+another.
+
+The **linkage rule** decides how distance between existing groups is measured:
+single, complete, or average linkage can produce different trees.
+
+## Density-based clustering
+
+DBSCAN uses a neighbourhood radius and a minimum number of nearby points. A point can
+be:
+
+- a **core point**, with enough neighbours;
+- a **border point**, near a dense region but not dense enough itself; or
+- **noise**, not connected to any dense region.
+
+DBSCAN is attractive when clusters have irregular shapes or the “outlier” label is
+important. It is less convenient when density varies greatly across the data.
+
+## Choose deliberately
+
+| Situation | Good starting point |
+|:--|:--|
+| Compact groups and a scalable baseline | K-means |
+| Small dataset and desire to inspect joins | Hierarchical |
+| Arbitrary shapes and explicit noise | DBSCAN |
+
+\checkpoint{Algorithm choice encodes an assumption: centre, hierarchy, or density. Match that assumption to the visible or domain-supported structure.}
+
+\newpage
+
+# 6. Run and interpret a reproducible example
+
+The companion script creates the three-group pattern from page 1, standardizes the
+features, and compares $k=2,3,4$ using k-means. It then profiles the selected
+three-cluster result and builds a hierarchical tree for comparison.
+
+From this folder, run:
+
+```r
+source("Clustering_Lecture_Handout.R")
+```
+
+## Read output in this order
+
+1. **Compare diagnostics.** Look at within-cluster compactness and average
+   silhouette for several values of $k$.
+2. **Check stability.** Compare assignments from repeated k-means starts.
+3. **Profile groups.** Read cluster size and feature means.
+4. **Inspect structure.** Compare the hierarchical dendrogram with the k-means
+   picture.
+5. **Name cautiously.** Use descriptions tied to measured features.
+
+## The essential workflow
+
+```r
+features <- scale(customers)
+
+set.seed(2026)
+model <- kmeans(features, centers = 3, nstart = 25)
+
+customers$cluster <- factor(model$cluster)
+aggregate(customers[, c("weekly_visits", "average_spend")],
+          by = list(cluster = customers$cluster), mean)
+```
+
+The `scale()` step makes the two feature units comparable. `nstart = 25` reduces the
+risk of keeping a poor local starting position. `set.seed()` makes the demonstration
+repeatable; it does not make the result inherently correct.
+
+\prompt{If you changed from standardized data back to raw rupee values, would the same three groups be guaranteed? Explain before running the second experiment in the script.}
+
+## Final self-test
+
+Without notes, explain:
+
+1. why clustering is unsupervised;
+2. why feature scaling matters;
+3. what $k$ controls in k-means;
+4. one reason silhouette alone is insufficient; and
+5. how k-means, hierarchical clustering, and DBSCAN differ.
+
+**Exit principle:** Clusters are proposed summaries of data. Their value must be judged
+by structure, stability, profiles, domain meaning, and the action they support.
+
+*Further reading:* James et al., *An Introduction to Statistical Learning*; R
+functions `kmeans()`, `hclust()`, and `dist()`.

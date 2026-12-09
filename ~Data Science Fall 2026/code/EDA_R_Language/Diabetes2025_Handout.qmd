@@ -1,0 +1,429 @@
+---
+title: "Exploratory Data Analysis with Diabetes Data"
+subtitle: "A question-driven R handout using the Pima dataset"
+author: "Dr. Mustafa Hameed"
+date: today
+format:
+  pdf:
+    documentclass: article
+    papersize: letter
+    geometry:
+      - margin=0.82in
+    fontsize: 10.5pt
+    toc: true
+    toc-depth: 1
+    number-sections: true
+    fig-pos: H
+    colorlinks: true
+    linkcolor: blue
+    highlight-style: github
+    header-includes: |
+      \usepackage{float}
+      \usepackage{needspace}
+      \usepackage{booktabs}
+      \usepackage{longtable}
+      \usepackage{xcolor}
+      \usepackage{fancyhdr}
+      \pagestyle{fancy}
+      \fancyhead[L]{EDA with diabetes data}
+      \fancyhead[R]{Dr. Mustafa Hameed}
+      \fancyfoot[C]{\thepage}
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Lesson Overview
+
+Exploratory Data Analysis (EDA) helps us understand a health-related dataset
+before fitting a classification model. This handout uses the `Pima.tr2`
+teaching dataset from the recommended R package `MASS`.
+
+This material is an educational exercise, not a medical diagnostic tool.
+Patterns in these historical observations must not be treated as advice for
+an individual.
+
+## Learning Objectives
+
+By the end of this handout, you should be able to:
+
+1. Distinguish the predictors from the diabetes outcome.
+2. Inspect dimensions, types, missing values, and class balance.
+3. Summarize numeric predictors and visualize their distributions.
+4. Compare predictor values across outcome groups.
+5. Filter observations without silently changing missing values.
+6. Separate descriptive patterns from causal or diagnostic claims.
+
+## Main Question
+
+> **Which measured characteristics differ between the two observed diabetes
+> classes, and how should missing data limit our interpretation?**
+
+---
+
+# Dataset Context
+
+```{r}
+#| label: setup
+library(MASS)
+data(Pima.tr2)
+diabetes <- Pima.tr2
+names(diabetes) <- c(
+  "Pregnancies", "Glucose", "BloodPressure", "SkinThickness",
+  "BMI", "DiabetesPedigree", "Age", "Diabetes"
+)
+predictors <- diabetes[c(
+  "Pregnancies", "Glucose", "BloodPressure", "SkinThickness",
+  "BMI", "DiabetesPedigree", "Age"
+)]
+```
+
+`Pima.tr2` contains **300 women** and **8 variables**. It is a historical,
+selected teaching subset, not a representative sample of all people at risk
+of diabetes.
+
+| Variable | Meaning | Type / Unit |
+|:---------|:--------|:------------|
+| `Pregnancies` | Number of pregnancies | Count |
+| `Glucose` | Plasma glucose concentration | Numeric |
+| `BloodPressure` | Diastolic blood pressure | mm Hg |
+| `SkinThickness` | Triceps skin-fold thickness | mm |
+| `BMI` | Body mass index | kg/m² |
+| `DiabetesPedigree` | Family-history function | Numeric score |
+| `Age` | Age | Years |
+| `Diabetes` | Recorded diabetes class | Factor: `No`, `Yes` |
+
+: Variables in the Pima teaching dataset
+
+The first seven variables are predictors for this exercise. `Diabetes` is the
+outcome that a classification model would try to predict.
+
+---
+
+# Step 1: Inspect the Data
+
+```{r}
+#| label: inspect
+dim(diabetes)
+head(diabetes, 3)
+str(diabetes, vec.len = 2)
+```
+
+There are 300 rows and 8 columns. `Diabetes` is a factor with two levels,
+while the predictors are numeric. A factor is stored with category labels
+even though R may display internal integer codes during some operations.
+
+## Missing-Value Check
+
+```{r}
+#| label: missing
+#| echo: true
+colSums(is.na(diabetes))
+round(100 * colMeans(is.na(diabetes)), 1)
+```
+
+The dataset has 13 missing blood-pressure values (4.3%), 98 missing
+skin-thickness values (32.7%), and 3 missing BMI values (1.0%). The large
+skin-thickness missing percentage is a major data-quality result and must be
+reported.
+
+Use complete-case deletion only after deciding that its assumptions are
+reasonable. Pairwise calculations can retain more observations but may use
+different sample sizes for different relationships.
+
+---
+
+# Step 2: Check Outcome Balance
+
+```{r}
+#| label: balance
+table(diabetes$Diabetes)
+round(prop.table(table(diabetes$Diabetes)) * 100, 1)
+```
+
+The outcome contains 194 `No` observations (64.7%) and 106 `Yes` observations
+(35.3%). The majority-class baseline is therefore about **64.7%**: a model that
+always predicts `No` would achieve that accuracy on this same dataset.
+
+Class balance matters because an accuracy value should be compared with a
+simple baseline and read alongside other metrics such as sensitivity and
+specificity.
+
+---
+
+# Step 3: Summarize the Numeric Predictors
+
+```{r}
+#| label: summary
+summary(predictors)
+```
+
+`summary()` reports the available minimum, quartiles, median, mean, maximum,
+and missing count. For variables with missing values, the printed statistics
+describe the available observations.
+
+## Focus on Glucose
+
+```{r}
+#| label: glucose-summary
+round(c(
+  minimum = min(diabetes$Glucose),
+  q1 = unname(quantile(diabetes$Glucose, 0.25)),
+  median = median(diabetes$Glucose),
+  mean = mean(diabetes$Glucose),
+  q3 = unname(quantile(diabetes$Glucose, 0.75)),
+  maximum = max(diabetes$Glucose),
+  sd = sd(diabetes$Glucose)
+), 2)
+```
+
+Glucose has no missing values. Its mean is 123.69 and its median is 121, with
+a maximum of 199. A plot is still necessary because summary values alone do
+not show the complete shape.
+
+---
+
+\Needspace{4.4in}
+
+# Step 4: Examine Distributions
+
+```{r}
+#| label: fig-distributions
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Available glucose and BMI observations"
+previous_layout <- par(
+  mfrow = c(1, 2),
+  mar = c(4.3, 4.0, 2.5, 0.6),
+  cex.main = 0.95
+)
+hist(
+  diabetes$Glucose,
+  breaks = 12,
+  col = "steelblue",
+  border = "white",
+  main = "Plasma Glucose",
+  xlab = "Glucose concentration",
+  ylab = "Number of women"
+)
+hist(
+  diabetes$BMI,
+  breaks = 12,
+  col = "darkseagreen",
+  border = "white",
+  main = "Body Mass Index",
+  xlab = "BMI",
+  ylab = "Number of women"
+)
+par(previous_layout)
+```
+
+The glucose distribution extends toward higher values. The BMI histogram uses
+297 available values and has three missing entries. Histograms combine all
+outcome classes, so grouped plots are needed for a comparison.
+
+---
+
+# Step 5: Compare Outcome Groups
+
+## Available Means by Outcome
+
+```{r}
+#| label: group-means
+group_means <- data.frame(
+  Predictor = names(predictors),
+  No = sapply(split(predictors, diabetes$Diabetes), function(group) {
+    sapply(group, mean, na.rm = TRUE)
+  })[, "No"],
+  Yes = sapply(split(predictors, diabetes$Diabetes), function(group) {
+    sapply(group, mean, na.rm = TRUE)
+  })[, "Yes"]
+)
+knitr::kable(group_means, digits = 2)
+```
+
+The `Yes` group has a higher available mean for every predictor shown. For
+example, mean glucose is 143.37 in the `Yes` group and 113.02 in the `No`
+group, while mean BMI is 34.58 and 30.67, respectively. These are descriptive
+differences, not isolated or causal effects.
+
+## Age by Outcome
+
+```{r}
+#| label: age-box
+#| fig-width: 6.2
+#| fig-height: 3.4
+#| fig-cap: "Age distributions in the two recorded outcome classes"
+boxplot(
+  Age ~ Diabetes,
+  data = diabetes,
+  col = c("lightblue", "salmon"),
+  main = "Age by Diabetes Class",
+  xlab = "Diabetes class",
+  ylab = "Age (years)"
+)
+```
+
+The `Yes` group is older on average in this subset. Age is also related to
+other measurements, so a simple group difference cannot separate age from
+the other predictors.
+
+---
+
+\Needspace{4.4in}
+
+# Step 6: Explore Two-Variable Relationships
+
+```{r}
+#| label: fig-scatter
+#| fig-width: 7.3
+#| fig-height: 3.1
+#| fig-cap: "Point color identifies the recorded outcome class"
+previous_layout <- par(
+  mfrow = c(1, 2),
+  mar = c(4.3, 4.0, 2.5, 0.6),
+  cex.main = 0.95
+)
+plot(
+  diabetes$BMI, diabetes$Glucose,
+  pch = 19,
+  col = c("steelblue", "firebrick")[diabetes$Diabetes],
+  main = "Glucose vs BMI",
+  xlab = "Body mass index",
+  ylab = "Plasma glucose concentration"
+)
+legend(
+  "topleft", legend = levels(diabetes$Diabetes),
+  col = c("steelblue", "firebrick"), pch = 19, bty = "n"
+)
+plot(
+  diabetes$Age, diabetes$Glucose,
+  pch = 19,
+  col = c("steelblue", "firebrick")[diabetes$Diabetes],
+  main = "Glucose vs Age",
+  xlab = "Age (years)",
+  ylab = "Plasma glucose concentration"
+)
+legend(
+  "topleft", legend = levels(diabetes$Diabetes),
+  col = c("steelblue", "firebrick"), pch = 19, bty = "n"
+)
+par(previous_layout)
+```
+
+Colored scatterplots show how combinations of predictors relate to the two
+classes. Some separation is visible, but many `No` and `Yes` observations
+overlap. No single plot provides a reliable diagnosis or validated model.
+
+## Correlation
+
+```{r}
+#| label: correlation
+round(cor(predictors, use = "pairwise.complete.obs"), 2)
+```
+
+The matrix uses available pairs for every two variables. Skin thickness and
+BMI have a correlation of 0.66, while age and pregnancies have a correlation
+of 0.56. Pairwise sample sizes differ because missing values are uneven.
+
+---
+
+# Step 7: Filter and Compare
+
+Suppose we descriptively examine rows with `BMI >= 30`:
+
+```{r}
+#| label: filter
+#| echo: true
+high_bmi <- diabetes[
+  !is.na(diabetes$BMI) & diabetes$BMI >= 30,
+  c("BMI", "Glucose", "Age", "Diabetes")
+]
+nrow(high_bmi)
+table(high_bmi$Diabetes)
+```
+
+The filter keeps 184 rows with observed BMI at least 30. The `!is.na()` check
+prevents missing BMI values from becoming ambiguous selections.
+
+```{r}
+#| label: compare-filter
+rbind(
+  all_rows = c(
+    n = nrow(diabetes),
+    yes = sum(diabetes$Diabetes == "Yes"),
+    yes_percent = 100 * mean(diabetes$Diabetes == "Yes")
+  ),
+  bmi_at_least_30 = c(
+    n = nrow(high_bmi),
+    yes = sum(high_bmi$Diabetes == "Yes"),
+    yes_percent = 100 * mean(high_bmi$Diabetes == "Yes")
+  )
+) |>
+  round(1)
+```
+
+The `Yes` percentage is higher in this selected subset. Because BMI is part
+of the selection rule, the table describes a filtered subgroup rather than
+estimating an effect of BMI.
+
+---
+
+# Interpretation Checklist
+
+Use this evidence chain:
+
+> **Pattern** $\rightarrow$ **Evidence** $\rightarrow$ **Missing-data check**
+> $\rightarrow$ **Limitation** $\rightarrow$ **Next question**
+
+Example:
+
+> The glucose mean is higher in the recorded `Yes` class than in the `No`
+> class. The available means are 143.37 and 113.02, respectively, and glucose
+> has no missing values in this subset. The dataset is selected and
+> historical, and the comparison is unadjusted for age and other predictors.
+> A next step is a model evaluated on data reserved before fitting.
+
+---
+
+# Mini Lab
+
+1. Make a histogram of `Age`. Describe its center and shape.
+2. Which predictor has the largest percentage of missing values?
+3. Create a boxplot of `BMI` by `Diabetes`.
+4. Count the observations with `Glucose >= 140` and make an outcome table.
+5. Compare the mean age in the `No` and `Yes` groups.
+6. Compute the correlation between `Age` and `Pregnancies`.
+7. Write one conclusion using **pattern, evidence, missing-data check,
+   limitation, and next question**.
+
+---
+
+# R Reference
+
+Run the companion script [`Diabetes2025.R`](./Diabetes2025.R).
+
+| Task | Base R |
+|:-----|:----------|
+| Load recommended package data | `data(Pima.tr2)` |
+| Missing counts | `colSums(is.na(x))` |
+| Outcome counts | `table(x$Diabetes)` |
+| Group plot | `boxplot(y ~ Diabetes, data = x)` |
+| Available means | `sapply(group, mean, na.rm = TRUE)` |
+| Pairwise correlation | `cor(x, use = "pairwise.complete.obs")` |
+| Safe numeric filter | `!is.na(x$BMI) & x$BMI >= 30` |
+
+**Memory aid:** **Inspect, Count Missing, Compare Classes, Qualify, Validate.**
+
+---
+
+# References
+
+1. Smith, J. W., Everhart, J. E., Dickson, W. C., Knowler, W. C., &
+   Johannes, R. S. (1988). Using the ADAP learning algorithm to forecast
+   the onset of diabetes mellitus. *Proceedings of the Symposium on Computer
+   Applications in Medical Care*, 261--265.
+2. Venables, W. N., & Ripley, B. D. (2002). *Modern Applied Statistics with
+   S*. Springer.
+3. R documentation for `MASS::Pima.tr2`.
